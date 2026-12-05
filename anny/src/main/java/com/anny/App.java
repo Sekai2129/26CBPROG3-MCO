@@ -1,5 +1,11 @@
 package com.anny;
 
+import com.anny.model.ProgramModel;
+import com.anny.data.Database;
+import com.anny.service.LoginController;
+import com.anny.service.StudentController;
+import com.anny.service.AnnotatedFlowchartController;
+
 import javafx.application.Application;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
@@ -8,31 +14,87 @@ import javafx.stage.Stage;
 
 import java.io.IOException;
 
-/**
- * JavaFX App
- */
 public class App extends Application {
 
-    private static Scene scene;
+    private static Stage primaryStage;
+    private static String selectedProgram;
+    private static ProgramModel selectedProgramModel;
+
+    // Shared backend instances
+    private static Database database;
+    private static LoginController loginController;
+    private static StudentController studentController;
+    private static AnnotatedFlowchartController flowchartController;
 
     @Override
     public void start(Stage stage) throws IOException {
-        scene = new Scene(loadFXML("primary"), 640, 480);
-        stage.setScene(scene);
-        stage.show();
+
+        primaryStage = stage;
+
+        // Initialize the database and service controllers
+        database = new Database();
+
+        loginController = new LoginController(database);
+        studentController = new StudentController(database);
+        flowchartController = new AnnotatedFlowchartController(database);
+
+        showPage("home.fxml");
+
+        primaryStage.setTitle("Anny - Course Flowchart Annotator");
+        primaryStage.show();
     }
 
-    static void setRoot(String fxml) throws IOException {
-        scene.setRoot(loadFXML(fxml));
+    public static void showPage(String fileName) throws IOException {
+
+        FXMLLoader loader = new FXMLLoader(
+            App.class.getResource("/com/anny/" + fileName)
+        );
+
+        Parent root = loader.load();
+
+        Scene scene = new Scene(root, 1440, 850);
+
+        primaryStage.setScene(scene);
     }
 
-    private static Parent loadFXML(String fxml) throws IOException {
-        FXMLLoader fxmlLoader = new FXMLLoader(App.class.getResource(fxml + ".fxml"));
-        return fxmlLoader.load();
+    // Shared backend access
+    public static Database getDatabase() {
+        return database;
     }
+
+    public static LoginController getLoginController() {
+        return loginController;
+    }
+
+    public static StudentController getStudentController() {
+        return studentController;
+    }
+
+    public static AnnotatedFlowchartController getFlowchartController() {
+        return flowchartController;
+    }
+
+    // Selected program
+    public static void setSelectedProgram(ProgramModel program) {
+        selectedProgramModel = program;
+
+        if (program != null) {
+            selectedProgram = program.getProgramName()
+                + " (" + program.getProgramCode() + ")";
+        } else {
+            selectedProgram = null;
+        }
+    }
+    
+public static ProgramModel getSelectedProgramModel() {
+    return selectedProgramModel;
+}
+
+public static String getSelectedProgram() {
+    return selectedProgram;
+}
 
     public static void main(String[] args) {
-        launch();
+        launch(args);
     }
-
 }
