@@ -1,7 +1,10 @@
 package com.anny.service;
 
 import com.anny.data.Database;
+import com.anny.data.DatabaseStorage;
 import com.anny.model.*;
+
+import java.io.IOException;
 import java.util.List;
 
 /**
@@ -21,9 +24,11 @@ public class AnnotatedFlowchartController {
     private static final String NO_PLAN = "You do not have a plan yet. Create one first.";
 
     private final Database db;
+    private final DatabaseStorage storage;
 
-    public AnnotatedFlowchartController(Database db) {
+    public AnnotatedFlowchartController(Database db, DatabaseStorage storage) {
         this.db = db;
+        this.storage = storage;
     }
 
     // ---------- Getting the plan ----------
@@ -64,9 +69,10 @@ public class AnnotatedFlowchartController {
                 plan.addCourse(new RegularAnnotatedCourse(db.nextAnnotatedCourseID(),
                         fc.getCourse(), fc.getDefaultYear(), fc.getDefaultTerm(), status));
             }
-            plan.markSaved();       // a brand-new plan equals the official flowchart
-            db.addPlan(plan);       // stored only after it was built completely
-            return null;
+            plan.markSaved();
+            db.addPlan(plan);
+
+            return saveToDisk();
         } catch (IllegalArgumentException e) {
             return "Could not create the plan: " + e.getMessage();
         }
@@ -157,19 +163,68 @@ public class AnnotatedFlowchartController {
 
     public String setCourseStatus(StudentModel student, String courseCode, CourseStatus status) {
         AnnotatedFlowchartModel plan = getPlanFor(student);
+
         if (plan == null) {
             return NO_PLAN;
         }
+
         AnnotatedCourseModel course = plan.findCourse(courseCode);
+
         if (course == null) {
             return courseCode + " is not in your plan.";
         }
+
         try {
-            course.setStatus(status);
+            plan.setCourseStatus(course, status);
             return null;
         } catch (IllegalArgumentException e) {
             return e.getMessage();
         }
+    }
+
+    public String setTermCourseStatuses(
+        StudentModel student,
+        int year,
+        int term,
+        CourseStatus status) {
+
+        AnnotatedFlowchartModel plan = getPlanFor(student);
+
+        if (plan == null) {
+            return NO_PLAN;
+        }
+
+        try {
+            plan.setCourseStatuses(
+                plan.getCoursesForTerm(year, term),
+                status
+            );
+
+            return null;
+
+        } catch (IllegalArgumentException e) {
+            return e.getMessage();
+        }
+    }
+
+    public boolean undo(StudentModel student) {
+        AnnotatedFlowchartModel plan = getPlanFor(student);
+        return plan != null && plan.undo();
+    }
+
+    public boolean redo(StudentModel student) {
+        AnnotatedFlowchartModel plan = getPlanFor(student);
+        return plan != null && plan.redo();
+    }
+
+    public boolean canUndo(StudentModel student) {
+        AnnotatedFlowchartModel plan = getPlanFor(student);
+        return plan != null && plan.canUndo();
+    }
+
+    public boolean canRedo(StudentModel student) {
+        AnnotatedFlowchartModel plan = getPlanFor(student);
+        return plan != null && plan.canRedo();
     }
 
     public String setExtraYears(StudentModel student, int extraYears) {
@@ -209,33 +264,59 @@ public class AnnotatedFlowchartController {
         return plan.getAllProblems();
     }
 
-    /** Saves a draft. Allowed even if the plan still has flagged problems. */
     public String saveDraft(StudentModel student) {
         AnnotatedFlowchartModel plan = getPlanFor(student);
+
         if (plan == null) {
             return NO_PLAN;
         }
+
         plan.markSaved();
-        return null;
+
+        try {
+            storage.save(db);
+            return null;
+        } catch (IOException e) {
+            return "Could not save your plan: " + e.getMessage();
+        }
     }
 
-    /** Saves only if the whole plan is valid (Business Rule 6). */
     public String saveFinal(StudentModel student) {
         AnnotatedFlowchartModel plan = getPlanFor(student);
+
         if (plan == null) {
             return NO_PLAN;
         }
+
         List<String> problems = plan.getAllProblems();
+
         if (!problems.isEmpty()) {
-            return "Fix these before saving the final plan:\n- " + String.join("\n- ", problems);
+            return "Fix these before saving the final plan:\n- "
+                    + String.join("\n- ", problems);
         }
+
         plan.markSaved();
-        return null;
+
+        try {
+            storage.save(db);
+            return null;
+        } catch (IOException e) {
+            return "Could not save your plan: " + e.getMessage();
+        }
     }
 
     // ---------- Helper ----------
     // True if (y1, t1) comes strictly before (y2, t2).
     private static boolean isBefore(int y1, int t1, int y2, int t2) {
         return y1 < y2 || (y1 == y2 && t1 < t2);
+    }
+
+    private String saveToDisk() {
+        try {
+            storage.save(db);
+            return null;
+        } catch (IOException e) {
+            return "Could not save your data: " + e.getMessage();
+        }
     }
 }

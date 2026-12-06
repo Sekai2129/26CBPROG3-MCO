@@ -5,6 +5,7 @@ import com.anny.data.Database;
 import com.anny.service.LoginController;
 import com.anny.service.StudentController;
 import com.anny.service.AnnotatedFlowchartController;
+import com.anny.data.DatabaseStorage;
 
 import javafx.application.Application;
 import javafx.fxml.FXMLLoader;
@@ -25,20 +26,26 @@ public class App extends Application {
     private static LoginController loginController;
     private static StudentController studentController;
     private static AnnotatedFlowchartController flowchartController;
+    private static DatabaseStorage databaseStorage;
 
     @Override
     public void start(Stage stage) throws IOException {
 
         primaryStage = stage;
 
-        // Initialize the database and service controllers
+        // Initialize the database
         database = new Database();
 
-        loginController = new LoginController(database);
-        studentController = new StudentController(database);
-        flowchartController = new AnnotatedFlowchartController(database);
+        // Load previously saved accounts and plans
+        databaseStorage = new DatabaseStorage();
+        databaseStorage.load(database);
 
-        showPage("home.fxml");
+        // Initialize the service controllers
+        loginController = new LoginController(database);
+        studentController = new StudentController(database, databaseStorage);
+        flowchartController = new AnnotatedFlowchartController(database, databaseStorage);
+
+        showPage("login.fxml");
 
         primaryStage.setTitle("Anny - Course Flowchart Annotator");
         primaryStage.show();
@@ -60,6 +67,10 @@ public class App extends Application {
     // Shared backend access
     public static Database getDatabase() {
         return database;
+    }
+
+    public static DatabaseStorage getDatabaseStorage() {
+        return databaseStorage;
     }
 
     public static LoginController getLoginController() {

@@ -1,4 +1,3 @@
-
 package com.anny.data;
 
 import com.anny.model.*;
@@ -201,6 +200,185 @@ public class Database {
                 "Lasallian Studies 3", 0, 1);
         CourseModel prccss = addSeedCourse(76, "PRC-CSS",
                 "Practicum for CS Students", 3);
+        
+        // ---------- Year 1 requisites ----------
+
+        // CBEMC-1 and LBYCBC1 are corequisites
+        addSeedRequisite(cbemc1, lbycbc1, RequisiteType.CO);
+        addSeedRequisite(lbycbc1, cbemc1, RequisiteType.CO);
+
+        // CBPROG2 requires CBPROG1
+        addSeedRequisite(cbprog2, cbprog1, RequisiteType.HARD);
+
+        // CBEMC-2 requires CBEMC-1
+        addSeedRequisite(cbemc2, cbemc1, RequisiteType.HARD);
+
+        // CBEMC-2 and LBYCBC2 are corequisites
+        addSeedRequisite(cbemc2, lbycbc2, RequisiteType.CO);
+        addSeedRequisite(lbycbc2, cbemc2, RequisiteType.CO);
+
+        // CBINOV1 and CBARTAP are corequisites
+        addSeedRequisite(cbinov1, cbartap, RequisiteType.CO);
+        addSeedRequisite(cbartap, cbinov1, RequisiteType.CO);
+
+        // PE2FTEX requires PE1CRDO
+        addSeedRequisite(pe2ftex, pe1crdo, RequisiteType.HARD);
+
+        // NSTP-01 requires NSTP101
+        addSeedRequisite(nstp01, nstp101, RequisiteType.HARD);
+
+        // CBEMC-3 requires CBEMC-2
+        addSeedRequisite(cbemc3, cbemc2, RequisiteType.HARD);
+
+        // CBEMC-3 and LBYCBC3 are corequisites
+        addSeedRequisite(cbemc3, lbycbc3, RequisiteType.CO);
+        addSeedRequisite(lbycbc3, cbemc3, RequisiteType.CO);
+
+        // CBDSALG has soft prerequisites
+        addSeedRequisite(cbdsalg, cbprog2, RequisiteType.SOFT);
+        addSeedRequisite(cbdsalg, cbdstru, RequisiteType.SOFT);
+
+        // CSMATH1 requires MTH101A
+        addSeedRequisite(csmath1, mth101a, RequisiteType.HARD);
+
+        // CBPHYSX and CBSTSOC are corequisites
+        addSeedRequisite(cbphysx, cbstsoc, RequisiteType.CO);
+        addSeedRequisite(cbstsoc, cbphysx, RequisiteType.CO);
+
+        // NSTP-02 requires NSTP-01
+        addSeedRequisite(nstp02, nstp01, RequisiteType.HARD);
+
+        // ---------- Year 2 requisites ----------
+
+        // CBPROG3 requires CBPROG2
+        addSeedRequisite(cbprog3, cbprog2, RequisiteType.HARD);
+
+        // CBINFOM requires CBPROG2
+        addSeedRequisite(cbinfom, cbprog2, RequisiteType.HARD);
+
+        // CBINTSY requires CBDSTRU and CBDSALG
+        addSeedRequisite(cbintsy, cbdstru, RequisiteType.HARD);
+        addSeedRequisite(cbintsy, cbdsalg, RequisiteType.HARD);
+
+        // PETHREE requires PE1CRDO and PE2FTEX
+        addSeedRequisite(pethree, pe1crdo, RequisiteType.HARD);
+        addSeedRequisite(pethree, pe2ftex, RequisiteType.HARD);
+
+        // CBCLOUD requires CBINFOM
+        addSeedRequisite(cbcloud, cbinfom, RequisiteType.HARD);
+
+        // CBCLOUD and CBWORLD are corequisites
+        addSeedRequisite(cbcloud, cbworld, RequisiteType.CO);
+        addSeedRequisite(cbworld, cbcloud, RequisiteType.CO);
+
+        // ST-MATH requires CSMATH1
+        addSeedRequisite(stmath, csmath1, RequisiteType.HARD);
+
+        // CBEMC-4 and CBINOV2 are corequisites
+        addSeedRequisite(cbemc4, cbinov2, RequisiteType.CO);
+        addSeedRequisite(cbinov2, cbemc4, RequisiteType.CO);
+
+        // PEDFOUR requires PE1CRDO and PE2FTEX
+        addSeedRequisite(pedfour, pe1crdo, RequisiteType.HARD);
+        addSeedRequisite(pedfour, pe2ftex, RequisiteType.HARD);
+
+        // LASARE2 requires LASARE1
+        addSeedRequisite(lasare2, lasare1, RequisiteType.HARD);
+
+        // CBOPESY requires CBARCHI
+        addSeedRequisite(cbopesy, cbarchi, RequisiteType.HARD);
+
+        // CBALGCM requires CBDSALG
+        addSeedRequisite(cbalgcm, cbdsalg, RequisiteType.HARD);
+
+        // CBEMC-5 and CBPCOMM are corequisites
+        addSeedRequisite(cbemc5, cbpcomm, RequisiteType.CO);
+        addSeedRequisite(cbpcomm, cbemc5, RequisiteType.CO);
+
+        // SAS2000 requires SAS1000
+        addSeedRequisite(sas2000, sas1000, RequisiteType.HARD);
+
+        // ---------- Year 3 requisites ----------
+
+        // CBAPDEV requires CBPROG3 and CBINFOM
+        addSeedRequisite(cbapdev, cbprog3, RequisiteType.HARD);
+        addSeedRequisite(cbapdev, cbinfom, RequisiteType.HARD);
+
+        // CBAPDEV, CBETHIC and CBINOV3 are corequisites
+        addSeedRequisite(cbapdev, cbethic, RequisiteType.CO);
+        addSeedRequisite(cbapdev, cbinov3, RequisiteType.CO);
+
+        addSeedRequisite(cbethic, cbapdev, RequisiteType.CO);
+        addSeedRequisite(cbethic, cbinov3, RequisiteType.CO);
+
+        addSeedRequisite(cbinov3, cbapdev, RequisiteType.CO);
+        addSeedRequisite(cbinov3, cbethic, RequisiteType.CO);
+
+        // CSMATH2 requires MTH101A
+        addSeedRequisite(csmath2, mth101a, RequisiteType.HARD);
+
+        // SAS3000 requires SAS2000
+        addSeedRequisite(sas3000, sas2000, RequisiteType.HARD);
+
+        // LCLSTWO requires LCLSONE
+        addSeedRequisite(lclstwo, lclsone, RequisiteType.HARD);
+
+        // LASARE3 requires LASARE2
+        addSeedRequisite(lasare3, lasare2, RequisiteType.HARD);
+
+        // CBSWEG1 requires CBAPDEV
+        addSeedRequisite(cbsweg1, cbapdev, RequisiteType.HARD);
+
+        // CBSWEG1, CBASEAN and CBINOV4 are corequisites
+        addSeedRequisite(cbsweg1, cbasean, RequisiteType.CO);
+        addSeedRequisite(cbsweg1, cbinov4, RequisiteType.CO);
+
+        addSeedRequisite(cbasean, cbsweg1, RequisiteType.CO);
+        addSeedRequisite(cbasean, cbinov4, RequisiteType.CO);
+
+        addSeedRequisite(cbinov4, cbsweg1, RequisiteType.CO);
+        addSeedRequisite(cbinov4, cbasean, RequisiteType.CO);
+
+        // CBRESME requires CBINOV3 and CBALGCM
+        addSeedRequisite(cbresme, cbinov3, RequisiteType.HARD);
+        addSeedRequisite(cbresme, cbalgcm, RequisiteType.HARD);
+
+        // CBSECDV requires CBAPDEV
+        addSeedRequisite(cbsecdv, cbapdev, RequisiteType.HARD);
+
+        // ---------- Year 4 requisites ----------
+
+        // CBSWEG2 requires CBSWEG1
+        addSeedRequisite(cbsweg2, cbsweg1, RequisiteType.HARD);
+
+        // CBSWEG2, CBDATSI and CBADVAI are corequisites
+        addSeedRequisite(cbsweg2, cbdatsi, RequisiteType.CO);
+        addSeedRequisite(cbsweg2, cbadvai, RequisiteType.CO);
+
+        addSeedRequisite(cbdatsi, cbsweg2, RequisiteType.CO);
+        addSeedRequisite(cbdatsi, cbadvai, RequisiteType.CO);
+
+        addSeedRequisite(cbadvai, cbsweg2, RequisiteType.CO);
+        addSeedRequisite(cbadvai, cbdatsi, RequisiteType.CO);
+
+        // CBADVAI also requires CBINTSY
+        addSeedRequisite(cbadvai, cbintsy, RequisiteType.HARD);
+
+        // THS-CB1 requires CBRESME
+        addSeedRequisite(thscb1, cbresme, RequisiteType.HARD);
+
+        // THS-CB2 requires THS-CB1
+        addSeedRequisite(thscb2, thscb1, RequisiteType.HARD);
+
+        // CBDISCM requires CBOPESY
+        addSeedRequisite(cbdiscm, cbopesy, RequisiteType.HARD);
+
+        // THS-CB3 requires THS-CB2
+        addSeedRequisite(thscb3, thscb2, RequisiteType.HARD);
+
+        // LCLSTRI requires LCLSTWO
+        addSeedRequisite(lclstri, lclstwo, RequisiteType.HARD);
+
 
         // Flowchart: Program Flowchart ID 125, AY 2025-2029
         FlowchartModel flowchart = new FlowchartModel(
@@ -336,6 +514,16 @@ public class Database {
         return course;
     }
 
+    private void addSeedRequisite(
+            CourseModel course,
+            CourseModel requiredCourse,
+            RequisiteType type) {
+
+        course.addRequisite(
+                new CourseRequisiteModel(course, requiredCourse, type)
+        );
+    }
+
     // ---------- ID generators ----------
 
     public int nextStudentID() {
@@ -392,11 +580,29 @@ public class Database {
         return null;
     }
 
+    public FlowchartModel findFlowchart(int flowchartID) {
+        return flowcharts.get(flowchartID);
+}
+
+
+
     // ---------- Students ----------
 
     public void addStudent(StudentModel student) {
         students.put(student.getStudentID(), student);
     }
+
+    public void restoreStudent(StudentModel student) {
+    if (student == null) {
+        throw new IllegalArgumentException("Student cannot be null.");
+    }
+
+    students.put(student.getStudentID(), student);
+
+    if (student.getStudentID() >= nextStudentID) {
+        nextStudentID = student.getStudentID() + 1;
+    }
+}
 
     public StudentModel findStudent(int studentID) {
         return students.get(studentID);
@@ -433,6 +639,24 @@ public class Database {
     public void addPlan(AnnotatedFlowchartModel plan) {
         plans.put(plan.getAnnotatedFlowchartID(), plan);
     }
+
+    public void restorePlan(AnnotatedFlowchartModel plan) {
+        if (plan == null) {
+                throw new IllegalArgumentException("Plan cannot be null.");
+        }
+
+        plans.put(plan.getAnnotatedFlowchartID(), plan);
+
+        if (plan.getAnnotatedFlowchartID() >= nextPlanID) {
+                nextPlanID = plan.getAnnotatedFlowchartID() + 1;
+        }
+
+        for (AnnotatedCourseModel course : plan.getCourses()) {
+                if (course.getAnnotatedCourseID() >= nextAnnotatedCourseID) {
+                nextAnnotatedCourseID = course.getAnnotatedCourseID() + 1;
+                }
+        }
+        }
 
     public AnnotatedFlowchartModel findPlanByStudent(int studentID) {
         for (AnnotatedFlowchartModel plan : plans.values()) {

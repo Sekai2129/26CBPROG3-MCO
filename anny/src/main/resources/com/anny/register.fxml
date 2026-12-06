@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.PasswordField?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.VBox?>
+
+<BorderPane xmlns="http://javafx.com/javafx/25"
+            xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.anny.controller.RegisterPageController"
+            prefWidth="1200"
+            prefHeight="750"
+            style="-fx-background-color: #f4f6f5;">
+
+    <center>
+        <VBox alignment="CENTER"
+              spacing="14"
+              maxWidth="420">
+
+            <padding>
+                <Insets top="30" right="35" bottom="30" left="35"/>
+            </padding>
+
+            <Label text="ANNY"
+                   style="-fx-font-size: 32px; -fx-font-weight: bold;"/>
+
+            <Label text="Create your account"
+                   style="-fx-font-size: 18px;"/>
+
+            <TextField fx:id="nameField"
+                       promptText="Full name"
+                       maxWidth="320"/>
+
+            <TextField fx:id="universityIDField"
+                       promptText="University ID (e.g. ID12536261)"
+                       maxWidth="320"/>
+
+            <TextField fx:id="emailField"
+                       promptText="DLSU email address"
+                       maxWidth="320"/>
+
+            <PasswordField fx:id="passwordField"
+                           promptText="Password (at least 6 characters)"
+                           maxWidth="320"/>
+
+            <ComboBox fx:id="programComboBox"
+                      promptText="Select your program"
+                      prefWidth="320"
+                      maxWidth="320"/>
+
+            <ComboBox fx:id="studentTypeComboBox"
+                      promptText="Select student type"
+                      prefWidth="320"
+                      maxWidth="320"/>
+
+            <ComboBox fx:id="previousProgramComboBox"
+                      promptText="Select previous program"
+                      prefWidth="320"
+                      maxWidth="320"/>
+
+            <Label fx:id="messageLabel"
+                   wrapText="true"
+                   maxWidth="320"
+                   style="-fx-text-fill: #c0392b;"/>
+
+            <Button text="Create Account"
+                    onAction="#register"
+                    prefWidth="320"
+                    maxWidth="320"
+                    prefHeight="42"
+                    style="-fx-background-color: #176b45; -fx-text-fill: white; -fx-font-weight: bold;"/>
+
+            <Button text="Back to Login"
+                    onAction="#backToLogin"
+                    prefWidth="320"
+                    maxWidth="320"/>
+
+        </VBox>
+    </center>
+
+</BorderPane>

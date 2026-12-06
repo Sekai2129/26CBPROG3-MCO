@@ -1,7 +1,10 @@
 /Users/shanshan/Documents/MCOs/26CBPROG3-MCO/anny/src/main/java/com/anny/App.java
 /Users/shanshan/Documents/MCOs/26CBPROG3-MCO/anny/src/main/java/com/anny/controller/FlowchartController.java
 /Users/shanshan/Documents/MCOs/26CBPROG3-MCO/anny/src/main/java/com/anny/controller/HomeController.java
+/Users/shanshan/Documents/MCOs/26CBPROG3-MCO/anny/src/main/java/com/anny/controller/LoginPageController.java
+/Users/shanshan/Documents/MCOs/26CBPROG3-MCO/anny/src/main/java/com/anny/controller/RegisterPageController.java
 /Users/shanshan/Documents/MCOs/26CBPROG3-MCO/anny/src/main/java/com/anny/data/Database.java
+/Users/shanshan/Documents/MCOs/26CBPROG3-MCO/anny/src/main/java/com/anny/data/DatabaseStorage.java
 /Users/shanshan/Documents/MCOs/26CBPROG3-MCO/anny/src/main/java/com/anny/model/AnnotatedCourseModel.java
 /Users/shanshan/Documents/MCOs/26CBPROG3-MCO/anny/src/main/java/com/anny/model/AnnotatedFlowchartModel.java
 /Users/shanshan/Documents/MCOs/26CBPROG3-MCO/anny/src/main/java/com/anny/model/CourseModel.java
@@ -20,6 +23,7 @@
 /Users/shanshan/Documents/MCOs/26CBPROG3-MCO/anny/src/main/java/com/anny/model/ShifteeStudent.java
 /Users/shanshan/Documents/MCOs/26CBPROG3-MCO/anny/src/main/java/com/anny/model/StudentModel.java
 /Users/shanshan/Documents/MCOs/26CBPROG3-MCO/anny/src/main/java/com/anny/model/UnitBearing.java
+/Users/shanshan/Documents/MCOs/26CBPROG3-MCO/anny/src/main/java/com/anny/service/AcademicCalendar.java
 /Users/shanshan/Documents/MCOs/26CBPROG3-MCO/anny/src/main/java/com/anny/service/AnnotatedFlowchartController.java
 /Users/shanshan/Documents/MCOs/26CBPROG3-MCO/anny/src/main/java/com/anny/service/LoginController.java
 /Users/shanshan/Documents/MCOs/26CBPROG3-MCO/anny/src/main/java/com/anny/service/StudentController.java

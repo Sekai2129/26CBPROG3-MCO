@@ -1,6 +1,5 @@
 package com.anny.model;
 
-/** A student who is off the usual flowchart pace (behind, ahead, or mixed). */
 public class IrregularStudent extends StudentModel {
 
     // Attribute that only IrregularStudent has.

@@ -20,6 +20,7 @@ public abstract class StudentModel implements Displayable {
     private String studentPassword;
     private int studentYear;                 // current year
     private int studentTerm;                 // current term
+    private String universityID = "";
 
     // protected: only subclasses call this, through super(...)
     protected StudentModel(int studentID, ProgramModel program, String studentName,
@@ -38,9 +39,6 @@ public abstract class StudentModel implements Displayable {
         setStudentYear(studentYear);
         setStudentTerm(studentTerm);
     }
-
-
-
 
     // Getters
     public int getStudentID() {
@@ -70,6 +68,30 @@ public abstract class StudentModel implements Displayable {
     // The subclasses build off from the base max units
     protected int getBaseMaxUnits() {
         return BASE_MAX_UNITS_PER_TERM;
+    }
+
+    public String getUniversityID() {
+        return universityID;
+    }
+
+    public void setUniversityID(String universityID) {
+
+        if (universityID == null || universityID.isBlank()) {
+            this.universityID = "";
+            return;
+        }
+
+        String normalized = universityID
+                .trim()
+                .replaceFirst("(?i)^ID\\s*", "");
+
+        if (!normalized.matches("\\d{8}")) {
+            throw new IllegalArgumentException(
+                    "University ID must contain 8 digits."
+            );
+        }
+
+        this.universityID = normalized;
     }
 
 
@@ -115,6 +137,10 @@ public abstract class StudentModel implements Displayable {
     /** There is no getPassword(). Other classes can only ask "is this the password?" */
     public boolean checkPassword(String attempt) {
         return studentPassword.equals(attempt);
+    }
+
+    public String getPasswordForStorage() {
+        return studentPassword;
     }
 
   

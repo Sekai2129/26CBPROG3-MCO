@@ -2,7 +2,7 @@ package com.anny.model;
 
 /**
  * A course credited from a previous program (for shiftees)
- * It stays in the plan as history but does NOT count toward the new program's units
+ * It stays in the plan as history but does not count toward the new program's units
  */
 
 public class CreditedAnnotatedCourse extends AnnotatedCourseModel {

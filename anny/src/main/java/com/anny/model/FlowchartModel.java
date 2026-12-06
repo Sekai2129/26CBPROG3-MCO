@@ -1,4 +1,3 @@
-
 package com.anny.model;
 
 import java.util.ArrayList;

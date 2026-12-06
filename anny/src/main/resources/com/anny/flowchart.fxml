@@ -41,8 +41,9 @@
 
             <HBox HBox.hgrow="ALWAYS"/>
 
-            <Button text="Save Plan"
-                    fx:id="saveButton"/>
+              <Button text="Save Plan"
+                     fx:id="saveButton"
+                     onAction="#handleSavePlan"/>
 
         </HBox>
     </top>
@@ -55,65 +56,43 @@
                 <Insets top="20" right="20" bottom="20" left="20"/>
             </padding>
 
-            <!-- LEFT SIDEBAR -->
-            <VBox spacing="12"
-                  prefWidth="190"
-                  style="-fx-background-color: white; -fx-background-radius: 8;">
-
-                <padding>
-                    <Insets top="15" right="12" bottom="15" left="12"/>
-                </padding>
-
-                <Label text="FLOWCHART"
-                       style="-fx-font-weight: bold; -fx-font-size: 14px;"/>
-
-                <Separator/>
-
-                <Label text="Academic Year 1"
-                       style="-fx-font-weight: bold;"/>
-
-                <Button text="Term 1" maxWidth="Infinity"/>
-                <Button text="Term 2" maxWidth="Infinity"/>
-                <Button text="Term 3" maxWidth="Infinity"/>
-
-                <Separator/>
-
-                <Label text="Academic Year 2"
-                       style="-fx-font-weight: bold;"/>
-
-                <Button text="Term 1" maxWidth="Infinity"/>
-                <Button text="Term 2" maxWidth="Infinity"/>
-                <Button text="Term 3" maxWidth="Infinity"/>
-
-                <Separator/>
-
-                <Button text="+ Add Academic Year"
-                        maxWidth="Infinity"/>
-
-            </VBox>
-
             <!-- FLOWCHART AREA -->
             <VBox spacing="12" HBox.hgrow="ALWAYS">
 
-                <HBox alignment="CENTER_LEFT" spacing="10">
+              <HBox alignment="CENTER_LEFT" spacing="10">
 
                     <Label text="Course Flowchart"
                            style="-fx-font-size: 20px; -fx-font-weight: bold;"/>
 
+                    <Button fx:id="undoButton"
+                            text="Undo"
+                            onAction="#handleUndo"
+                            disable="true"/>
+
+                    <Button fx:id="redoButton"
+                            text="Redo"
+                            onAction="#handleRedo"
+                            disable="true"/>
+
+                    <Button fx:id="originalPreviewButton"
+                            text="Hold to view original"
+                            onMousePressed="#handleOriginalPreviewPressed"
+                            onMouseReleased="#handleOriginalPreviewReleased"/>
+
                     <HBox HBox.hgrow="ALWAYS"/>
 
                     <Label text="Total Units:"/>
+
                     <Label fx:id="totalUnitsLabel"
                            text="0"
                            style="-fx-font-weight: bold;"/>
 
                 </HBox>
 
-                <ScrollPane fitToHeight="true"
+                <ScrollPane fitToHeight="false"
                             fitToWidth="false"
                             hbarPolicy="AS_NEEDED"
                             vbarPolicy="AS_NEEDED"
-                            HBox.hgrow="ALWAYS"
                             VBox.vgrow="ALWAYS"
                             style="-fx-background-color: transparent;">
 
@@ -125,50 +104,53 @@
 
             </VBox>
 
-            <!-- COURSE DETAILS SIDEBAR -->
+            <!-- RIGHT COURSE DETAILS PANEL -->
             <VBox spacing="12"
                   prefWidth="270"
+                  minWidth="270"
+                  maxWidth="270"
                   style="-fx-background-color: white; -fx-background-radius: 8;">
 
                 <padding>
                     <Insets top="15" right="15" bottom="15" left="15"/>
                 </padding>
 
-                <Label text="Course Details"
-                       style="-fx-font-size: 17px; -fx-font-weight: bold;"/>
+              <Label fx:id="detailsTitleLabel" text="Course Details"
+                     style="-fx-font-size: 17px; -fx-font-weight: bold;"/>
 
                 <Separator/>
 
-                <Label text="Course Code"
-                       style="-fx-font-weight: bold;"/>
+              <Label fx:id="courseCodeHeadingLabel" text="Course Code"
+                     style="-fx-font-weight: bold;"/>
 
                 <Label fx:id="courseCodeLabel"
-                       text="Select a course"/>
+                       text="Select a course"
+                       wrapText="true"/>
 
-                <Label text="Course Name"
-                       style="-fx-font-weight: bold;"/>
+              <Label fx:id="courseNameHeadingLabel" text="Course Name"
+                     style="-fx-font-weight: bold;"/>
 
                 <Label fx:id="courseNameLabel"
                        text="No course selected"
                        wrapText="true"/>
 
-                <Label text="Units"
-                       style="-fx-font-weight: bold;"/>
+              <Label fx:id="unitsHeadingLabel" text="Units"
+                     style="-fx-font-weight: bold;"/>
 
                 <Label fx:id="courseUnitsLabel"
                        text="-"/>
 
                 <Separator/>
 
-                <Label text="Course Status"
-                       style="-fx-font-weight: bold;"/>
+              <Label fx:id="statusHeadingLabel" text="Course Status"
+                     style="-fx-font-weight: bold;"/>
 
                 <ComboBox fx:id="courseStatusComboBox"
                           promptText="Select status"
                           maxWidth="Infinity"/>
 
-                <Label text="Prerequisites"
-                       style="-fx-font-weight: bold;"/>
+              <Label fx:id="prerequisitesHeadingLabel" text="Prerequisites"
+                     style="-fx-font-weight: bold;"/>
 
                 <Label fx:id="prerequisitesLabel"
                        text="-"
@@ -181,6 +163,12 @@
                        text="No course selected"
                        wrapText="true"
                        style="-fx-text-fill: #666666;"/>
+              
+              <Button fx:id="resetOriginalButton"
+                     text="Reset to Original Position"
+                     maxWidth="Infinity"
+                     onAction="#handleResetOriginal"
+                     disable="true"/>
 
             </VBox>
 
