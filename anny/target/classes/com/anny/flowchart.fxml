@@ -64,6 +64,9 @@
                     <Label text="Course Flowchart"
                            style="-fx-font-size: 20px; -fx-font-weight: bold;"/>
 
+                    <Button text="Add Course"
+                            onAction="#handleAddCourse"/>
+
                     <Button fx:id="undoButton"
                             text="Undo"
                             onAction="#handleUndo"
@@ -169,6 +172,14 @@
                      maxWidth="Infinity"
                      onAction="#handleResetOriginal"
                      disable="true"/>
+
+              <Separator/>
+
+              <Button fx:id="removeCourseButton"
+                      text="Remove Selected Course"
+                      maxWidth="Infinity"
+                      onAction="#handleRemoveCourse"
+                      disable="true"/>
 
             </VBox>
 

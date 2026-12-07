@@ -152,6 +152,14 @@ public class FlowchartModel {
             total += fc.getCourse().getCountedUnits();
         }
 
+        for (FlexibleCourseSlotModel slot : flexibleSlots) {
+            if (!slot.getEligibleCourses().isEmpty()) {
+                total += slot.getEligibleCourses()
+                        .get(0)
+                        .getCountedUnits();
+            }
+        }
+
         return total;
     }
 }

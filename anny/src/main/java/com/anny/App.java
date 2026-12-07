@@ -105,7 +105,9 @@ public static String getSelectedProgram() {
     return selectedProgram;
 }
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws Exception {
+        System.out.println("Generating UML diagrams for all classes in the classpath...");
+        System.out.println("Number of classes found: " + ClassResolver.fromClasspath().size());
         launch(args);
     }
 }

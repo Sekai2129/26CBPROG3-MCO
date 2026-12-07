@@ -5,6 +5,16 @@ import com.anny.model.*;
 import com.anny.service.AnnotatedFlowchartController;
 
 import javafx.fxml.FXML;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.Dialog;
+import javafx.scene.control.TextField;
+import javafx.scene.control.TextInputDialog;
+import javafx.scene.layout.GridPane;
+import javafx.geometry.Insets;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Optional;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ComboBox;
@@ -31,6 +41,7 @@ public class FlowchartController {
     @FXML private Button redoButton;
     @FXML private Button originalPreviewButton;
     @FXML private Button resetOriginalButton;
+    @FXML private Button removeCourseButton;
 
     @FXML private Label totalUnitsLabel;
     @FXML private HBox termColumnsBox;
@@ -41,7 +52,7 @@ public class FlowchartController {
     @FXML private Label prerequisitesLabel;
     @FXML private Label validationLabel;
 
-    @FXML private ComboBox<CourseStatus> courseStatusComboBox;
+    @FXML private ComboBox<Object> courseStatusComboBox;
 
     @FXML private Label detailsTitleLabel;
     @FXML private Label courseCodeHeadingLabel;
@@ -51,6 +62,7 @@ public class FlowchartController {
     @FXML private Label prerequisitesHeadingLabel;
 
     private AnnotatedCourseModel selectedCourse;
+    private FlexibleCourseSlotModel selectedFlexibleSlot;
     private AnnotatedFlowchartController planController;
     private AnnotatedFlowchartModel plan;
     private StudentModel currentStudent;
@@ -126,6 +138,476 @@ public class FlowchartController {
         loadCourses();
         updateHistoryButtons();
         updateResetButton();
+        updateCourseActionButtons();
+    }
+
+    // ---------- Course actions ----------
+
+
+    @FXML
+    private void handleAddCourse() {
+
+        if (originalPreview || plan == null || currentStudent == null) {
+            return;
+        }
+
+        Dialog<ButtonType> dialog = new Dialog<>();
+        dialog.setTitle("Add Course");
+        dialog.setHeaderText(
+            "Choose a course and where it belongs in your plan."
+        );
+
+        ButtonType addButtonType = new ButtonType(
+            "Add", ButtonType.OK.getButtonData()
+        );
+
+        dialog.getDialogPane().getButtonTypes().addAll(
+            addButtonType, ButtonType.CANCEL
+        );
+
+        ComboBox<String> courseTypeComboBox = new ComboBox<>();
+        courseTypeComboBox.getItems().addAll(
+            "Regular course",
+            "Flexible GE slot",
+            "Custom course"
+        );
+        courseTypeComboBox.setValue("Regular course");
+        courseTypeComboBox.setMaxWidth(Double.MAX_VALUE);
+
+        ComboBox<String> slotComboBox = new ComboBox<>();
+        slotComboBox.setMaxWidth(Double.MAX_VALUE);
+
+        ComboBox<String> courseComboBox = new ComboBox<>();
+        courseComboBox.setMaxWidth(Double.MAX_VALUE);
+        courseComboBox.setPromptText(
+            "All prescribed courses are already in your plan"
+        );
+
+        TextField customCodeField = new TextField();
+        customCodeField.setPromptText("Example: CS123");
+
+        TextField customTitleField = new TextField();
+        customTitleField.setPromptText("Enter course title");
+
+        TextField customUnitsField = new TextField();
+        customUnitsField.setPromptText("Academic units");
+
+        ComboBox<Integer> yearComboBox = new ComboBox<>();
+        ComboBox<Integer> termComboBox = new ComboBox<>();
+        ComboBox<CourseStatus> statusComboBox = new ComboBox<>();
+
+        int maxYear = plan.getBaseFlowchart().getDefaultCourses().stream()
+            .mapToInt(FlowchartCourseModel::getDefaultYear)
+            .max()
+            .orElse(1);
+
+        for (FlexibleCourseSlotModel slot :
+                plan.getBaseFlowchart().getFlexibleSlots()) {
+            maxYear = Math.max(maxYear, slot.getDefaultYear());
+        }
+
+        for (AnnotatedCourseModel course : plan.getCourses()) {
+            maxYear = Math.max(maxYear, course.getYear());
+        }
+
+        maxYear += plan.getAnnotatedExtraYears() + 2;
+
+        for (int year = 1; year <= maxYear; year++) {
+            yearComboBox.getItems().add(year);
+        }
+
+        termComboBox.getItems().addAll(1, 2, 3);
+        statusComboBox.getItems().setAll(CourseStatus.values());
+        statusComboBox.setValue(CourseStatus.PLANNED);
+
+        yearComboBox.setValue(1);
+        termComboBox.setValue(1);
+
+        Map<String, FlowchartCourseModel> regularCourses =
+            new LinkedHashMap<>();
+
+        Map<String, FlexibleCourseSlotModel> flexibleSlots =
+            new LinkedHashMap<>();
+
+        for (FlowchartCourseModel flowchartCourse :
+                plan.getBaseFlowchart().getDefaultCourses()) {
+
+            String code = flowchartCourse.getCourse().getCourseCode();
+
+            if (plan.findCourse(code) == null) {
+                regularCourses.put(
+                    code + " - " + flowchartCourse.getCourse().getCourseTitle(),
+                    flowchartCourse
+                );
+            }
+        }
+
+        for (FlexibleCourseSlotModel slot :
+                plan.getBaseFlowchart().getFlexibleSlots()) {
+
+            String assignedCourse = "";
+
+            AnnotatedCourseModel assignment =
+                plan.findCourseForFlexibleSlot(slot.getSlotCode());
+
+            if (assignment != null) {
+                assignedCourse = " (" + assignment.getCourse().getCourseCode() + ")";
+            }
+
+            String label = slot.getSlotCode()
+                + " - " + slot.getSlotTitle()
+                + assignedCourse;
+
+            flexibleSlots.put(label, slot);
+            slotComboBox.getItems().add(label);
+        }
+
+        Label customWarning = new Label(
+            "Custom courses are manually added and are not part of "
+            + "your official program curriculum."
+        );
+        customWarning.setWrapText(true);
+        customWarning.setStyle("-fx-text-fill: #666666;");
+
+        Runnable updateCourseChoices = () -> {
+
+            courseComboBox.getItems().clear();
+
+            boolean regularSelected =
+                "Regular course".equals(courseTypeComboBox.getValue());
+
+            boolean flexibleSelected =
+                "Flexible GE slot".equals(courseTypeComboBox.getValue());
+
+            boolean customSelected =
+                "Custom course".equals(courseTypeComboBox.getValue());
+
+            slotComboBox.setVisible(flexibleSelected);
+            slotComboBox.setManaged(flexibleSelected);
+
+            courseComboBox.setVisible(!customSelected);
+            courseComboBox.setManaged(!customSelected);
+
+            customCodeField.setVisible(customSelected);
+            customCodeField.setManaged(customSelected);
+
+            customTitleField.setVisible(customSelected);
+            customTitleField.setManaged(customSelected);
+
+            customUnitsField.setVisible(customSelected);
+            customUnitsField.setManaged(customSelected);
+
+            customWarning.setVisible(customSelected);
+            customWarning.setManaged(customSelected);
+
+            if (regularSelected) {
+
+                courseComboBox.getItems().setAll(regularCourses.keySet());
+
+                if (!regularCourses.isEmpty()) {
+
+                    courseComboBox.getSelectionModel().selectFirst();
+
+                    FlowchartCourseModel selected =
+                        regularCourses.get(courseComboBox.getValue());
+
+                    yearComboBox.setValue(selected.getDefaultYear());
+                    termComboBox.setValue(selected.getDefaultTerm());
+
+                } else {
+                    courseComboBox.setPromptText(
+                        "All prescribed courses are already in your plan"
+                    );
+                }
+
+            } else if (flexibleSelected) {
+
+                if (!slotComboBox.getItems().isEmpty()
+                        && slotComboBox.getValue() == null) {
+                    slotComboBox.getSelectionModel().selectFirst();
+                }
+
+                FlexibleCourseSlotModel selectedSlot =
+                    flexibleSlots.get(slotComboBox.getValue());
+
+                if (selectedSlot != null) {
+
+                    for (CourseModel eligibleCourse :
+                            selectedSlot.getEligibleCourses()) {
+
+                        AnnotatedCourseModel currentAssignment =
+                            plan.findCourseForFlexibleSlot(selectedSlot.getSlotCode());
+
+                        boolean isCurrentAssignment =
+                            currentAssignment != null
+                            && currentAssignment.getCourse().getCourseCode()
+                                .equalsIgnoreCase(eligibleCourse.getCourseCode());
+
+                        boolean isUnused =
+                            plan.findCourse(eligibleCourse.getCourseCode()) == null;
+
+                        if (isUnused || isCurrentAssignment) {
+
+                            courseComboBox.getItems().add(
+                                eligibleCourse.getCourseCode()
+                                + " - "
+                                + eligibleCourse.getCourseTitle()
+                            );
+                        }
+                    }
+
+                    if (!courseComboBox.getItems().isEmpty()) {
+                        courseComboBox.getSelectionModel().selectFirst();
+                    }
+
+                    yearComboBox.setValue(selectedSlot.getDefaultYear());
+                    termComboBox.setValue(selectedSlot.getDefaultTerm());
+                }
+            }
+        };
+
+        courseTypeComboBox.setOnAction(event ->
+            updateCourseChoices.run()
+        );
+
+        slotComboBox.setOnAction(event -> {
+            if ("Flexible GE slot".equals(courseTypeComboBox.getValue())) {
+                updateCourseChoices.run();
+            }
+        });
+
+        courseComboBox.setOnAction(event -> {
+
+            if ("Regular course".equals(courseTypeComboBox.getValue())) {
+
+                FlowchartCourseModel selected =
+                    regularCourses.get(courseComboBox.getValue());
+
+                if (selected != null) {
+                    yearComboBox.setValue(selected.getDefaultYear());
+                    termComboBox.setValue(selected.getDefaultTerm());
+                }
+            }
+        });
+
+        updateCourseChoices.run();
+
+        GridPane content = new GridPane();
+        content.setHgap(10);
+        content.setVgap(10);
+        content.setPadding(new Insets(10));
+
+        content.addRow(0, new Label("Course type"), courseTypeComboBox);
+        content.addRow(1, new Label("Flexible slot"), slotComboBox);
+        content.addRow(2, new Label("Course"), courseComboBox);
+        content.addRow(3, new Label("Course code"), customCodeField);
+        content.addRow(4, new Label("Course title"), customTitleField);
+        content.addRow(5, new Label("Academic units"), customUnitsField);
+
+        content.add(customWarning, 0, 6, 2, 1);
+
+        content.addRow(7, new Label("Year"), yearComboBox);
+        content.addRow(8, new Label("Term"), termComboBox);
+        content.addRow(9, new Label("Status"), statusComboBox);
+
+        dialog.getDialogPane().setContent(content);
+        dialog.getDialogPane().setMinWidth(460);
+
+        Optional<ButtonType> result = dialog.showAndWait();
+
+        if (result.isEmpty() || result.get() != addButtonType) {
+            return;
+        }
+
+        if (yearComboBox.getValue() == null
+                || termComboBox.getValue() == null
+                || statusComboBox.getValue() == null) {
+
+            showActionError(
+                "Please select a year, term, and status."
+            );
+            return;
+        }
+
+        String courseCode;
+        String operationResult;
+
+        if ("Custom course".equals(courseTypeComboBox.getValue())) {
+
+            String customCode = customCodeField.getText().trim();
+            String customTitle = customTitleField.getText().trim();
+
+            if (customCode.isEmpty() || customTitle.isEmpty()
+                    || customUnitsField.getText().trim().isEmpty()) {
+
+                showActionError(
+                    "Please enter the course code, title, and academic units."
+                );
+                return;
+            }
+
+            int academicUnits;
+
+            try {
+                academicUnits = Integer.parseInt(
+                    customUnitsField.getText().trim()
+                );
+            } catch (NumberFormatException e) {
+                showActionError(
+                    "Academic units must be a valid whole number."
+                );
+                return;
+            }
+
+            if (academicUnits < 0) {
+                showActionError(
+                    "Academic units cannot be negative."
+                );
+                return;
+            }
+
+            courseCode = customCode.toUpperCase();
+
+            Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION);
+            confirmation.setTitle("Add Custom Course");
+            confirmation.setHeaderText("Add " + courseCode + "?");
+            confirmation.setContentText(
+                "Custom courses are not part of your official program curriculum. "
+                + "Ensure that the course information and units you enter are accurate. "
+                + "Adding a course here does not guarantee that it will be credited "
+                + "toward your degree requirements."
+            );
+
+            Optional<ButtonType> confirmationResult =
+                confirmation.showAndWait();
+
+            if (confirmationResult.isEmpty()
+                    || confirmationResult.get() != ButtonType.OK) {
+                return;
+            }
+
+            operationResult = planController.addCustomCourse(
+                currentStudent,
+                courseCode,
+                customTitle,
+                academicUnits,
+                yearComboBox.getValue(),
+                termComboBox.getValue(),
+                statusComboBox.getValue()
+            );
+
+        } else {
+
+            if (courseComboBox.getValue() == null) {
+                showActionError(
+                    "Please select an available course."
+                );
+                return;
+            }
+
+            courseCode = courseComboBox.getValue().split(" - ", 2)[0];
+
+            if ("Regular course".equals(courseTypeComboBox.getValue())) {
+
+                operationResult = planController.addCourse(
+                    currentStudent,
+                    courseCode,
+                    yearComboBox.getValue(),
+                    termComboBox.getValue(),
+                    statusComboBox.getValue()
+                );
+
+            } else {
+
+                FlexibleCourseSlotModel selectedSlot =
+                    flexibleSlots.get(slotComboBox.getValue());
+
+                if (selectedSlot == null) {
+                    showActionError(
+                        "Please select a valid flexible slot."
+                    );
+                    return;
+                }
+
+                operationResult = planController.addFlexibleCourse(
+                    currentStudent,
+                    selectedSlot.getSlotCode(),
+                    courseCode,
+                    yearComboBox.getValue(),
+                    termComboBox.getValue(),
+                    statusComboBox.getValue()
+                );
+            }
+        }
+
+        if (operationResult != null) {
+            showActionError(operationResult);
+            return;
+        }
+
+        selectedCourse = plan.findCourse(courseCode);
+        termSelected = false;
+
+        refreshAfterChange();
+
+        validationLabel.setText(
+            courseCode + " was added to your plan."
+        );
+    }
+
+
+    @FXML
+    private void handleRemoveCourse() {
+
+        if (originalPreview || selectedCourse == null) {
+            return;
+        }
+
+        String courseCode = selectedCourse.getCourse().getCourseCode();
+
+        Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION);
+        confirmation.setTitle("Remove Course");
+        confirmation.setHeaderText("Remove " + courseCode + "?");
+        confirmation.setContentText(
+                "This course will be removed from your annotated flowchart.");
+
+        Optional<javafx.scene.control.ButtonType> choice =
+                confirmation.showAndWait();
+
+        if (choice.isEmpty()
+                || choice.get() != javafx.scene.control.ButtonType.OK) {
+            return;
+        }
+
+        String result = planController.removeCourse(currentStudent, courseCode);
+
+        if (result != null) {
+            showActionError(result);
+            return;
+        }
+
+        selectedCourse = null;
+        termSelected = false;
+        refreshAfterChange();
+        clearSelection();
+        validationLabel.setText(courseCode + " was removed from your plan.");
+    }
+
+    private void showActionError(String message) {
+        Alert alert = new Alert(Alert.AlertType.ERROR);
+        alert.setTitle("Course Action");
+        alert.setHeaderText(null);
+        alert.setContentText(message);
+        alert.showAndWait();
+    }
+
+    private void updateCourseActionButtons() {
+
+        if (removeCourseButton != null) {
+            removeCourseButton.setDisable(
+                originalPreview || selectedCourse == null
+            );
+        }
     }
 
     // ---------- Course status ----------
@@ -136,11 +618,57 @@ public class FlowchartController {
             return;
         }
 
-        CourseStatus selectedStatus = courseStatusComboBox.getValue();
+        Object selectedValue = courseStatusComboBox.getValue();
 
-        if (selectedStatus == null) {
+        if (selectedFlexibleSlot != null) {
+
+            if (!(selectedValue instanceof CourseModel)) {
+                return;
+            }
+
+            CourseModel selectedGE = (CourseModel) selectedValue;
+
+            AnnotatedCourseModel currentAssignment =
+                plan.findCourseForFlexibleSlot(
+                    selectedFlexibleSlot.getSlotCode()
+                );
+
+            CourseStatus status = currentAssignment == null
+                ? CourseStatus.PLANNED
+                : currentAssignment.getStatus();
+
+            String result = planController.addFlexibleCourse(
+                currentStudent,
+                selectedFlexibleSlot.getSlotCode(),
+                selectedGE.getCourseCode(),
+                selectedFlexibleSlot.getDefaultYear(),
+                selectedFlexibleSlot.getDefaultTerm(),
+                status
+            );
+
+            if (result != null) {
+                validationLabel.setText(result);
+                return;
+            }
+
+            String slotCode = selectedFlexibleSlot.getSlotCode();
+
+            termSelected = false;
+
+            refreshAfterChange();
+
+            validationLabel.setText(
+                slotCode + " was updated to " + selectedGE.getCourseCode() + "."
+            );
+
             return;
         }
+
+        if (!(selectedValue instanceof CourseStatus)) {
+            return;
+        }
+
+        CourseStatus selectedStatus = (CourseStatus) selectedValue;
 
         String result;
 
@@ -178,6 +706,7 @@ public class FlowchartController {
 
     // ---------- Loading and displaying courses ----------
 
+    
     private void loadCourses() {
 
         termColumnsBox.getChildren().clear();
@@ -201,12 +730,14 @@ public class FlowchartController {
 
         for (FlexibleCourseSlotModel slot :
                 plan.getBaseFlowchart().getFlexibleSlots()) {
+
             maxYear = Math.max(maxYear, slot.getDefaultYear());
         }
 
         maxYear += plan.getAnnotatedExtraYears();
 
         for (AnnotatedCourseModel ac : plan.getCourses()) {
+
             maxYear = Math.max(maxYear, ac.getYear());
 
             if (originalPreview) {
@@ -219,8 +750,6 @@ public class FlowchartController {
         }
 
         for (int year = 1; year <= maxYear; year++) {
-
-            final int displayedYear = year;
 
             VBox yearSection = new VBox(8);
 
@@ -235,6 +764,7 @@ public class FlowchartController {
             );
 
             Label yearHeading = new Label("Year " + year);
+
             yearHeading.setStyle(
                 "-fx-font-size: 18px;"
                 + "-fx-font-weight: bold;"
@@ -264,6 +794,7 @@ public class FlowchartController {
                 heading.setStyle("-fx-font-weight: bold;");
 
                 if (!originalPreview) {
+
                     heading.setOnMouseClicked(event ->
                         showTermDetails(targetYear, targetTerm)
                     );
@@ -273,154 +804,12 @@ public class FlowchartController {
                             showTermDetails(targetYear, targetTerm);
                         }
                     });
-                }
-
-                column.getChildren().add(heading);
-                column.getChildren().add(new Separator());
-
-                int displayedUnits = 0;
-
-                for (AnnotatedCourseModel ac : plan.getCourses()) {
-
-                    int courseYear = ac.getYear();
-                    int courseTerm = ac.getTerm();
-
-                    if (originalPreview) {
-                        int[] originalPosition = getOriginalPosition(ac);
-
-                        if (originalPosition != null) {
-                            courseYear = originalPosition[0];
-                            courseTerm = originalPosition[1];
-                        }
-                    }
-
-                    if (courseYear != targetYear || courseTerm != targetTerm) {
-                        continue;
-                    }
-
-                    CourseModel course = ac.getCourse();
-                    displayedUnits += ac.getCountedUnits();
-
-                    boolean invalid = !originalPreview
-                        && plan.hasInvalidRequisiteRelationship(ac);
-
-                    Button courseButton = new Button(
-                        course.getCourseCode()
-                        + " | "
-                        + ac.getCountedUnits()
-                    );
-
-                    courseButton.setMaxWidth(Double.MAX_VALUE);
-
-                    String baseStyle =
-                        "-fx-font-family: 'Arial';"
-                        + "-fx-font-size: 12px;"
-                        + "-fx-font-weight: bold;"
-                        + "-fx-alignment: CENTER_LEFT;"
-                        + "-fx-padding: 9 10 9 10;"
-                        + "-fx-min-height: 34px;";
-
-                    String highlightStyle = "";
-
-                    if (!originalPreview) {
-
-                        if (ac == selectedCourse) {
-                            highlightStyle =
-                                "-fx-border-color: #d97706;"
-                                + "-fx-border-width: 2;"
-                                + "-fx-border-radius: 6;";
-                        } else if (prerequisiteCourses.contains(ac)) {
-                            highlightStyle =
-                                "-fx-border-color: #7c3aed;"
-                                + "-fx-border-width: 2;"
-                                + "-fx-border-radius: 6;";
-                        } else if (dependentCourses.contains(ac)) {
-                            highlightStyle =
-                                "-fx-border-color: #0284c7;"
-                                + "-fx-border-width: 2;"
-                                + "-fx-border-radius: 6;";
-                        }
-                    }
-
-                    if (invalid) {
-                        courseButton.setStyle(
-                            "-fx-background-color: #b3261e;"
-                            + "-fx-text-fill: white;"
-                            + baseStyle
-                            + highlightStyle
-                        );
-
-                    } else if (ac.getStatus() == CourseStatus.TAKING) {
-                        courseButton.setStyle(
-                            "-fx-background-color: #2563a6;"
-                            + "-fx-text-fill: white;"
-                            + baseStyle
-                            + highlightStyle
-                        );
-
-                    } else if (ac.getStatus() == CourseStatus.COMPLETED) {
-                        courseButton.setStyle(
-                            "-fx-background-color: #21804b;"
-                            + "-fx-text-fill: white;"
-                            + baseStyle
-                            + highlightStyle
-                        );
-
-                    } else {
-                        courseButton.setStyle(
-                            "-fx-background-color: #f1f2f2;"
-                            + "-fx-text-fill: #222222;"
-                            + baseStyle
-                            + highlightStyle
-                        );
-                    }
-
-                    if (!originalPreview) {
-
-                        courseButton.setOnAction(event -> {
-                            showCourseDetails(ac);
-                            loadCourses();
-                        });
-
-                        courseButton.setOnDragDetected(event -> {
-
-                            Dragboard dragboard =
-                                courseButton.startDragAndDrop(TransferMode.MOVE);
-
-                            ClipboardContent content = new ClipboardContent();
-                            content.putString(course.getCourseCode());
-
-                            dragboard.setContent(content);
-                            event.consume();
-                        });
-                    }
-
-                    column.getChildren().add(courseButton);
-                }
-
-                Region spacer = new Region();
-                VBox.setVgrow(spacer, Priority.ALWAYS);
-                column.getChildren().add(spacer);
-
-                column.getChildren().add(new Separator());
-
-                Label termTotal = new Label(
-                    "Total: " + displayedUnits + " units"
-                );
-
-                termTotal.setStyle(
-                    "-fx-font-weight: bold;"
-                    + "-fx-font-size: 12px;"
-                );
-
-                column.getChildren().add(termTotal);
-
-                if (!originalPreview) {
 
                     column.setOnDragOver(event -> {
 
                         if (event.getGestureSource() != column
                                 && event.getDragboard().hasString()) {
+
                             event.acceptTransferModes(TransferMode.MOVE);
                         }
 
@@ -436,6 +825,9 @@ public class FlowchartController {
 
                             String courseCode = dragboard.getString();
 
+                            AnnotatedCourseModel movedCourse =
+                                plan.findCourse(courseCode);
+
                             String result = planController.moveCourse(
                                 currentStudent,
                                 courseCode,
@@ -445,16 +837,32 @@ public class FlowchartController {
 
                             if (result == null) {
 
-                                success = true;
+                                if (movedCourse != null
+                                        && movedCourse.fulfillsFlexibleSlot()) {
 
-                                selectedCourse = plan.findCourse(courseCode);
+                                    selectedFlexibleSlot =
+                                        plan.findFlexibleSlot(
+                                            movedCourse.getFlexibleSlotCode()
+                                        );
+
+                                    selectedCourse = null;
+
+                                } else {
+
+                                    selectedCourse = plan.findCourse(courseCode);
+                                    selectedFlexibleSlot = null;
+                                }
+
                                 termSelected = false;
 
                                 refreshAfterChange();
 
                                 validationLabel.setText(
-                                    "Course moved successfully."
+                                    courseCode + " was moved to Year "
+                                    + targetYear + ", Term " + targetTerm + "."
                                 );
+
+                                success = true;
 
                             } else {
                                 validationLabel.setText(result);
@@ -466,6 +874,274 @@ public class FlowchartController {
                     });
                 }
 
+                column.getChildren().add(heading);
+                column.getChildren().add(new Separator());
+
+                int displayedUnits = 0;
+
+                // ---------- Flexible GE slots ----------
+
+                for (FlexibleCourseSlotModel slot :
+                        plan.getBaseFlowchart().getFlexibleSlots()) {
+
+                    AnnotatedCourseModel assignment =
+                        plan.findCourseForFlexibleSlot(slot.getSlotCode());
+
+                    int slotYear = slot.getDefaultYear();
+                    int slotTerm = slot.getDefaultTerm();
+
+                    if (!originalPreview && assignment != null) {
+                        slotYear = assignment.getYear();
+                        slotTerm = assignment.getTerm();
+                    }
+
+                    if (slotYear != targetYear || slotTerm != targetTerm) {
+                        continue;
+                    }
+
+                    if (originalPreview && !slot.getEligibleCourses().isEmpty()) {
+
+                        displayedUnits += slot.getEligibleCourses()
+                            .get(0).getCourseUnits();
+
+                    } else if (assignment != null) {
+
+                        displayedUnits += assignment.getCountedUnits();
+                    }
+
+                    String assignedText = assignment == null
+                        ? "Select GE"
+                        : assignment.getCourse().getCourseCode()
+                            + " | " + assignment.getCountedUnits();
+
+                    Button slotButton = new Button(
+                        slot.getSlotCode() + " | " + assignedText
+                    );
+
+                    slotButton.setMaxWidth(Double.MAX_VALUE);
+                    slotButton.setMinHeight(34);
+                    slotButton.setWrapText(true);
+
+                    String slotStyle =
+                        "-fx-font-family: 'Arial';"
+                        + "-fx-font-size: 12px;"
+                        + "-fx-font-weight: bold;"
+                        + "-fx-alignment: CENTER_LEFT;"
+                        + "-fx-padding: 9 10 9 10;";
+
+                    if (originalPreview) {
+
+                        slotButton.setStyle(
+                            "-fx-background-color: #f1f2f2;"
+                            + "-fx-text-fill: #222222;"
+                            + slotStyle
+                        );
+
+                        slotButton.setDisable(true);
+
+                    } else {
+
+                        String background = "#f1f2f2";
+                        String textColor = "#222222";
+
+                        if (assignment != null) {
+
+                            if (plan.hasInvalidRequisiteRelationship(assignment)) {
+                                background = "#b3261e";
+                                textColor = "white";
+
+                            } else if (assignment.getStatus() == CourseStatus.TAKING) {
+                                background = "#2563a6";
+                                textColor = "white";
+
+                            } else if (assignment.getStatus() == CourseStatus.COMPLETED) {
+                                background = "#21804b";
+                                textColor = "white";
+                            }
+                        }
+
+                        String highlightStyle = slot == selectedFlexibleSlot
+                            ? "-fx-border-color: #d97706;"
+                                + "-fx-border-width: 2;"
+                                + "-fx-border-radius: 6;"
+                            : "";
+
+                        slotButton.setStyle(
+                            "-fx-background-color: " + background + ";"
+                            + "-fx-text-fill: " + textColor + ";"
+                            + slotStyle
+                            + highlightStyle
+                        );
+
+                        slotButton.setOnAction(event ->
+                            showFlexibleSlotDetails(slot)
+                        );
+
+                        if (assignment != null) {
+
+                            slotButton.setOnDragDetected(event -> {
+
+                                Dragboard dragboard =
+                                    slotButton.startDragAndDrop(TransferMode.MOVE);
+
+                                ClipboardContent content = new ClipboardContent();
+
+                                content.putString(
+                                    assignment.getCourse().getCourseCode()
+                                );
+
+                                dragboard.setContent(content);
+                                event.consume();
+                            });
+                        }
+                    }
+
+                    column.getChildren().add(slotButton);
+                }
+
+                // ---------- Regular and custom courses ----------
+
+                for (AnnotatedCourseModel ac : plan.getCourses()) {
+
+                    // Assigned GE courses are displayed inside their LCC cards.
+                    if (ac.fulfillsFlexibleSlot()) {
+                        continue;
+                    }
+
+                    int courseYear = ac.getYear();
+                    int courseTerm = ac.getTerm();
+
+                    if (originalPreview) {
+
+                        int[] originalPosition = getOriginalPosition(ac);
+
+                        if (originalPosition != null) {
+                            courseYear = originalPosition[0];
+                            courseTerm = originalPosition[1];
+                        }
+                    }
+
+                    if (courseYear != targetYear || courseTerm != targetTerm) {
+                        continue;
+                    }
+
+                    CourseModel course = ac.getCourse();
+
+                    boolean customCourse =
+                        course instanceof CustomCourseModel;
+
+                    displayedUnits += ac.getCountedUnits();
+
+                    boolean invalid = !originalPreview
+                        && plan.hasInvalidRequisiteRelationship(ac);
+
+                    String buttonText = course.getCourseCode()
+                        + " | " + ac.getCountedUnits()
+                        + (customCourse ? " | User-added" : "");
+
+                    Button courseButton = new Button(buttonText);
+
+                    courseButton.setMaxWidth(Double.MAX_VALUE);
+                    courseButton.setMinHeight(34);
+                    courseButton.setWrapText(true);
+
+                    String background = "#f1f2f2";
+                    String textColor = "#222222";
+
+                    if (invalid) {
+                        background = "#b3261e";
+                        textColor = "white";
+
+                    } else if (ac.getStatus() == CourseStatus.TAKING) {
+                        background = "#2563a6";
+                        textColor = "white";
+
+                    } else if (ac.getStatus() == CourseStatus.COMPLETED) {
+                        background = "#21804b";
+                        textColor = "white";
+                    }
+
+                    String highlightStyle = "";
+
+                    if (ac == selectedCourse) {
+
+                        highlightStyle =
+                            "-fx-border-color: #d97706;"
+                            + "-fx-border-width: 2;"
+                            + "-fx-border-radius: 6;";
+
+                    } else if (prerequisiteCourses.contains(ac)
+                            || dependentCourses.contains(ac)) {
+
+                        highlightStyle =
+                            "-fx-border-color: #2563a6;"
+                            + "-fx-border-width: 2;"
+                            + "-fx-border-radius: 6;";
+                    }
+
+                    String customStyle = customCourse
+                        ? "-fx-border-style: segments(6, 4);"
+                            + "-fx-border-color: #555555;"
+                        : "";
+
+                    courseButton.setStyle(
+                        "-fx-background-color: " + background + ";"
+                        + "-fx-text-fill: " + textColor + ";"
+                        + "-fx-font-family: 'Arial';"
+                        + "-fx-font-size: 12px;"
+                        + "-fx-font-weight: bold;"
+                        + "-fx-alignment: CENTER_LEFT;"
+                        + "-fx-padding: 9 10 9 10;"
+                        + customStyle
+                        + highlightStyle
+                    );
+
+                    if (!originalPreview) {
+
+                        courseButton.setOnAction(event -> {
+                            showCourseDetails(ac);
+                            loadCourses();
+                        });
+
+                        courseButton.setOnDragDetected(event -> {
+
+                            Dragboard dragboard =
+                                courseButton.startDragAndDrop(TransferMode.MOVE);
+
+                            ClipboardContent content = new ClipboardContent();
+
+                            content.putString(course.getCourseCode());
+
+                            dragboard.setContent(content);
+                            event.consume();
+                        });
+
+                    } else {
+
+                        courseButton.setDisable(true);
+                    }
+
+                    column.getChildren().add(courseButton);
+                }
+
+                // ---------- Term total ----------
+
+                Region spacer = new Region();
+                VBox.setVgrow(spacer, Priority.ALWAYS);
+
+                Label unitsLabel = new Label(
+                    "Total: " + displayedUnits + " units"
+                );
+
+                unitsLabel.setStyle(
+                    "-fx-font-size: 11px;"
+                    + "-fx-font-weight: bold;"
+                );
+
+                column.getChildren().add(spacer);
+                column.getChildren().add(new Separator());
+                column.getChildren().add(unitsLabel);
+
                 termsRow.getChildren().add(column);
             }
 
@@ -475,6 +1151,7 @@ public class FlowchartController {
             termColumnsBox.getChildren().add(yearSection);
         }
     }
+
 
     // ---------- Course details ----------
 
@@ -486,8 +1163,13 @@ public class FlowchartController {
 
         termSelected = false;
         selectedCourse = ac;
+        selectedFlexibleSlot = null;
 
-        detailsTitleLabel.setText("Course Details");
+        detailsTitleLabel.setText(
+            ac.getCourse() instanceof CustomCourseModel
+                ? "User-added Course"
+                : "Course Details"
+        );
 
         courseCodeHeadingLabel.setText("Course Code");
         courseNameHeadingLabel.setText("Course Name");
@@ -509,11 +1191,21 @@ public class FlowchartController {
             course.getCourseUnits() + " units"
         );
 
-        prerequisitesLabel.setText(
-            course.getRequisites().isEmpty()
-                ? "None"
-                : "Prerequisites available"
-        );
+        if (course instanceof CustomCourseModel) {
+
+            prerequisitesLabel.setText(
+                "No official prerequisite data is available "
+                + "for user-added courses."
+            );
+
+        } else {
+
+            prerequisitesLabel.setText(
+                course.getRequisites().isEmpty()
+                    ? "None"
+                    : "Prerequisites available"
+            );
+        }
 
         updatingStatusControl = true;
         courseStatusComboBox.setValue(ac.getStatus());
@@ -533,6 +1225,125 @@ public class FlowchartController {
         );
 
         updateResetButton();
+        updateCourseActionButtons();
+    }
+
+    private void showFlexibleSlotDetails(FlexibleCourseSlotModel slot) {
+
+        if (originalPreview || slot == null) {
+            return;
+        }
+
+        selectedCourse = null;
+        selectedFlexibleSlot = slot;
+        termSelected = false;
+
+        detailsTitleLabel.setText("Flexible GE Slot");
+
+        courseCodeHeadingLabel.setText("Slot Code");
+        courseCodeLabel.setText(slot.getSlotCode());
+
+        courseNameHeadingLabel.setText("Requirement");
+        courseNameLabel.setText(slot.getSlotTitle());
+
+        unitsHeadingLabel.setText("Units");
+
+        AnnotatedCourseModel currentAssignment =
+            plan.findCourseForFlexibleSlot(slot.getSlotCode());
+
+        if (currentAssignment == null) {
+            courseUnitsLabel.setText("Not yet fulfilled");
+        } else {
+            courseUnitsLabel.setText(
+                currentAssignment.getCountedUnits() + " units"
+            );
+        }
+
+        statusHeadingLabel.setText("Selected GE Course");
+
+        prerequisitesHeadingLabel.setVisible(true);
+        prerequisitesHeadingLabel.setManaged(true);
+        prerequisitesLabel.setVisible(true);
+        prerequisitesLabel.setManaged(true);
+
+        prerequisitesLabel.setText(
+            "Choose an eligible GE course from the dropdown. "
+            + "You can still move the selected course to another term."
+        );
+
+        updatingStatusControl = true;
+
+        courseStatusComboBox.getItems().clear();
+
+        for (CourseModel eligibleCourse : slot.getEligibleCourses()) {
+
+            boolean alreadyUsedElsewhere = false;
+
+            for (AnnotatedCourseModel ac : plan.getCourses()) {
+
+                if (ac.getCourse().getCourseCode().equalsIgnoreCase(
+                        eligibleCourse.getCourseCode())
+                        && !slot.getSlotCode().equals(
+                            ac.getFlexibleSlotCode())) {
+
+                    alreadyUsedElsewhere = true;
+                    break;
+                }
+            }
+
+            if (!alreadyUsedElsewhere) {
+                courseStatusComboBox.getItems().add(eligibleCourse);
+            }
+        }
+
+        courseStatusComboBox.setConverter(
+            new javafx.util.StringConverter<Object>() {
+
+                @Override
+                public String toString(Object value) {
+                    if (value instanceof CourseModel) {
+                        CourseModel course = (CourseModel) value;
+                        return course.getCourseCode()
+                            + " - " + course.getCourseTitle();
+                    }
+
+                    return value == null ? "" : value.toString();
+                }
+
+                @Override
+                public Object fromString(String value) {
+                    return null;
+                }
+            }
+        );
+
+        if (currentAssignment != null) {
+            for (Object item : courseStatusComboBox.getItems()) {
+                if (item instanceof CourseModel
+                        && ((CourseModel) item).getCourseCode().equalsIgnoreCase(
+                            currentAssignment.getCourse().getCourseCode())) {
+
+                    courseStatusComboBox.setValue(item);
+                    break;
+                }
+            }
+        } else {
+            courseStatusComboBox.setValue(null);
+        }
+
+        courseStatusComboBox.setPromptText("Select an eligible GE course");
+        updatingStatusControl = false;
+
+        validationLabel.setText(
+            currentAssignment == null
+                ? "This LCC slot has not been fulfilled."
+                : "Currently assigned: "
+                    + currentAssignment.getCourse().getCourseCode()
+        );
+
+        updateResetButton();
+        updateCourseActionButtons();
+        loadCourses();
     }
 
     // ---------- Term details ----------
@@ -544,6 +1355,7 @@ public class FlowchartController {
         }
 
         selectedCourse = null;
+        selectedFlexibleSlot = null;
         termSelected = true;
 
         selectedYear = year;
@@ -599,6 +1411,7 @@ public class FlowchartController {
         );
 
         updateResetButton();
+        updateCourseActionButtons();
         loadCourses();
     }
 
@@ -611,6 +1424,7 @@ public class FlowchartController {
         }
 
         selectedCourse = null;
+        selectedFlexibleSlot = null;
         termSelected = false;
 
         detailsTitleLabel.setText("Course Details");
@@ -641,6 +1455,7 @@ public class FlowchartController {
         validationLabel.setText("Select a course or term.");
 
         updateResetButton();
+        updateCourseActionButtons();
         loadCourses();
     }
 
@@ -740,6 +1555,7 @@ public class FlowchartController {
         resetOriginalButton.setDisable(true);
 
         updateHistoryButtons();
+        updateCourseActionButtons();
 
         originalPreviewButton.setText("Viewing original...");
         validationLabel.setText(
@@ -783,6 +1599,7 @@ public class FlowchartController {
         }
 
         updateHistoryButtons();
+        updateCourseActionButtons();
     }
 
     // ---------- Reset course to original position ----------
@@ -922,9 +1739,24 @@ public class FlowchartController {
         loadCourses();
         updateHistoryButtons();
         updateResetButton();
+        updateCourseActionButtons();
 
         if (termSelected) {
             showTermDetails(selectedYear, selectedTerm);
+            return;
+        }
+
+        if (selectedFlexibleSlot != null) {
+
+            FlexibleCourseSlotModel slot =
+                plan.findFlexibleSlot(selectedFlexibleSlot.getSlotCode());
+
+            if (slot != null) {
+                showFlexibleSlotDetails(slot);
+            } else {
+                clearSelection();
+            }
+
             return;
         }
 

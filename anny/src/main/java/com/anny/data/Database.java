@@ -3,6 +3,7 @@ package com.anny.data;
 import com.anny.model.*;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -15,13 +16,17 @@ public class Database {
 
     private final Map<Integer, ProgramModel> programs = new LinkedHashMap<>();
     private final Map<Integer, CourseModel> courses = new LinkedHashMap<>();
+    private final Map<String, CustomCourseModel> customCourses = new LinkedHashMap<>();
     private final Map<Integer, FlowchartModel> flowcharts = new LinkedHashMap<>();
     private final Map<Integer, StudentModel> students = new LinkedHashMap<>();
     private final Map<Integer, AnnotatedFlowchartModel> plans = new LinkedHashMap<>();
+    private final List<TransactionModel> transactions = new ArrayList<>();
 
+    private int nextCustomCourseID = 1000;
     private int nextStudentID = 1;
     private int nextPlanID = 1;
     private int nextAnnotatedCourseID = 1;
+    private int nextTransactionID = 1;
 
     public Database() {
         loadSeedData();
@@ -95,8 +100,6 @@ public class Database {
                 "Computer Architecture and Organization", 3);
         CourseModel cbintsy = addSeedCourse(27, "CBINTSY",
                 "Introduction to Intelligent Systems", 3);
-        CourseModel lcc03 = addSeedCourse(28, "LCC..03",
-                "Lasallian Core Curriculum 3", 3);
         CourseModel pethree = addSeedCourse(29, "PETHREE",
                 "Generic Code for PE", 2);
 
@@ -127,8 +130,6 @@ public class Database {
                 "Embodied Agents", 3);
         CourseModel cbpcomm = addSeedCourse(42, "CBPCOMM",
                 "Purposive Communication", 3);
-        CourseModel lcc06 = addSeedCourse(43, "LCC..06",
-                "Lasallian Core Curriculum 6", 3);
         CourseModel sas2000 = addSeedCourse(44, "SAS2000",
                 "Student Affairs Services 2000", 0);
 
@@ -138,8 +139,6 @@ public class Database {
                 "Ethics", 3);
         CourseModel cbinov3 = addSeedCourse(47, "CBINOV3",
                 "Human-machine Interaction", 3);
-        CourseModel lcc08 = addSeedCourse(48, "LCC..08",
-                "Lasallian Core Curriculum 8", 3);
         CourseModel csmath2 = addSeedCourse(49, "CSMATH2",
                 "Linear Algebra for Computer Science Students", 3);
         CourseModel cbelec1 = addSeedCourse(50, "CBELEC1",
@@ -175,12 +174,6 @@ public class Database {
 
         CourseModel thscb2 = addSeedCourse(64, "THS-CB2",
                 "Thesis in Computer Science 2", 2);
-        CourseModel lcc10 = addSeedCourse(65, "LCC..10",
-                "Lasallian Core Curriculum 10", 3);
-        CourseModel lcc11 = addSeedCourse(66, "LCC..11",
-                "Lasallian Core Curriculum 11", 3);
-        CourseModel lcc12 = addSeedCourse(67, "LCC..12",
-                "Lasallian Core Curriculum 12", 3);
         CourseModel cbelec3 = addSeedCourse(68, "CBELEC3",
                 "CS Elective 3", 3);
         CourseModel cbdiscm = addSeedCourse(69, "CBDISCM",
@@ -188,18 +181,33 @@ public class Database {
 
         CourseModel thscb3 = addSeedCourse(70, "THS-CB3",
                 "Thesis in Computer Science 3", 2);
-        CourseModel lcc13 = addSeedCourse(71, "LCC..13",
-                "Lasallian Core Curriculum 13", 3);
-        CourseModel lcc14 = addSeedCourse(72, "LCC..14",
-                "Lasallian Core Curriculum 14", 3);
-        CourseModel lcc15 = addSeedCourse(73, "LCC..15",
-                "Lasallian Core Curriculum 15", 3);
         CourseModel cbselec = addSeedCourse(74, "CBSELEC",
                 "CS Free Elective", 3);
         CourseModel lclstri = addSeedCourse(75, "LCLSTRI",
                 "Lasallian Studies 3", 0, 1);
         CourseModel prccss = addSeedCourse(76, "PRC-CSS",
                 "Practicum for CS Students", 3);
+        // Common Core GE Subjects
+        CourseModel gematmw = addSeedCourse(77, "GEMATMW",
+                "Mathematics in the Modern World", 3);
+        CourseModel gepcomm = addSeedCourse(78, "GEPCOMM",
+                "Purposive Communication", 3);
+        CourseModel geuself = addSeedCourse(79, "GEUSELF",
+                "Understanding the Self", 3);
+        CourseModel gerphis = addSeedCourse(80, "GERPHIS",
+                "Readings in Philippine History", 3);
+        CourseModel gerizal = addSeedCourse(81, "GERIZAL",
+                "Life and Works of Rizal", 3);
+        CourseModel geworld = addSeedCourse(82, "GEWORLD",
+                "The Contemporary World", 3);
+        CourseModel gstsoc = addSeedCourse(83, "GESTSOC",
+                "Science, Technology, and Society", 3);
+        CourseModel geartap = addSeedCourse(84, "GEARTAP",
+                "Art Appreciation", 3);
+        CourseModel geethic = addSeedCourse(85, "GEETHIC",
+                "Ethics", 3);
+        CourseModel gelitwo = addSeedCourse(86, "GELITWO",
+                "Literatures of the World", 3);
         
         // ---------- Year 1 requisites ----------
 
@@ -385,6 +393,52 @@ public class Database {
                 125, cs.getProgramID(), 2025, 184
         );
 
+        // Common Core GE subjects available to all flexible LCC slots
+        List<CourseModel> commonCoreGEs = List.of(
+                gematmw,
+                gepcomm,
+                geuself,
+                gerphis,
+                gerizal,
+                geworld,
+                gstsoc,
+                geartap,
+                geethic,
+                gelitwo
+        );
+
+        // Flexible LCC requirements
+        List<FlexibleCourseSlotModel> flexibleSlots = List.of(
+                new FlexibleCourseSlotModel(
+                        "LCC..03", "Lasallian Core Curriculum 3", 2, 1),
+                new FlexibleCourseSlotModel(
+                        "LCC..06", "Lasallian Core Curriculum 6", 2, 3),
+                new FlexibleCourseSlotModel(
+                        "LCC..08", "Lasallian Core Curriculum 8", 3, 1),
+                new FlexibleCourseSlotModel(
+                        "LCC..10", "Lasallian Core Curriculum 10", 4, 1),
+                new FlexibleCourseSlotModel(
+                        "LCC..11", "Lasallian Core Curriculum 11", 4, 1),
+                new FlexibleCourseSlotModel(
+                        "LCC..12", "Lasallian Core Curriculum 12", 4, 1),
+                new FlexibleCourseSlotModel(
+                        "LCC..13", "Lasallian Core Curriculum 13", 4, 2),
+                new FlexibleCourseSlotModel(
+                        "LCC..14", "Lasallian Core Curriculum 14", 4, 2),
+                new FlexibleCourseSlotModel(
+                        "LCC..15", "Lasallian Core Curriculum 15", 4, 2)
+        );
+
+        // Give every flexible slot the ten eligible GE subjects
+        for (FlexibleCourseSlotModel slot : flexibleSlots) {
+
+        for (CourseModel ge : commonCoreGEs) {
+                slot.addEligibleCourse(ge);
+        }
+
+        flowchart.addFlexibleSlot(slot);
+        }
+
         // Year 1, Term 1
         flowchart.addCourse(cbprog1, 1, 1);
         flowchart.addCourse(cbemc1, 1, 1);
@@ -419,7 +473,6 @@ public class Database {
         flowchart.addCourse(cbinfom, 2, 1);
         flowchart.addCourse(cbarchi, 2, 1);
         flowchart.addCourse(cbintsy, 2, 1);
-        flowchart.addCourse(lcc03, 2, 1);
         flowchart.addCourse(pethree, 2, 1);
 
         // Year 2, Term 2
@@ -438,14 +491,12 @@ public class Database {
         flowchart.addCourse(stt101a, 2, 3);
         flowchart.addCourse(cbemc5, 2, 3);
         flowchart.addCourse(cbpcomm, 2, 3);
-        flowchart.addCourse(lcc06, 2, 3);
         flowchart.addCourse(sas2000, 2, 3);
 
         // Year 3, Term 1
         flowchart.addCourse(cbapdev, 3, 1);
         flowchart.addCourse(cbethic, 3, 1);
         flowchart.addCourse(cbinov3, 3, 1);
-        flowchart.addCourse(lcc08, 3, 1);
         flowchart.addCourse(csmath2, 3, 1);
         flowchart.addCourse(cbelec1, 3, 1);
         flowchart.addCourse(sas3000, 3, 1);
@@ -468,17 +519,11 @@ public class Database {
 
         // Year 4, Term 1
         flowchart.addCourse(thscb2, 4, 1);
-        flowchart.addCourse(lcc10, 4, 1);
-        flowchart.addCourse(lcc11, 4, 1);
-        flowchart.addCourse(lcc12, 4, 1);
         flowchart.addCourse(cbelec3, 4, 1);
         flowchart.addCourse(cbdiscm, 4, 1);
 
         // Year 4, Term 2
         flowchart.addCourse(thscb3, 4, 2);
-        flowchart.addCourse(lcc13, 4, 2);
-        flowchart.addCourse(lcc14, 4, 2);
-        flowchart.addCourse(lcc15, 4, 2);
         flowchart.addCourse(cbselec, 4, 2);
         flowchart.addCourse(lclstri, 4, 2);
 
@@ -538,6 +583,45 @@ public class Database {
         return nextAnnotatedCourseID++;
     }
 
+    public int nextTransactionID() {
+        return nextTransactionID++;
+    }
+
+    // ---------- Transactions ----------
+
+    public void addTransaction(TransactionModel transaction) {
+        if (transaction == null) {
+            throw new IllegalArgumentException("Transaction cannot be null.");
+        }
+
+        transactions.add(transaction);
+    }
+
+    /** Restores a saved transaction and keeps the next ID unique. */
+    public void restoreTransaction(TransactionModel transaction) {
+        addTransaction(transaction);
+
+        if (transaction.getTransactionID() >= nextTransactionID) {
+            nextTransactionID = transaction.getTransactionID() + 1;
+        }
+    }
+
+    public List<TransactionModel> getAllTransactions() {
+        return Collections.unmodifiableList(transactions);
+    }
+
+    public List<TransactionModel> getTransactionsForPlan(int planID) {
+        List<TransactionModel> result = new ArrayList<>();
+
+        for (TransactionModel transaction : transactions) {
+            if (transaction.getAnnotatedFlowchartID() == planID) {
+                result.add(transaction);
+            }
+        }
+
+        return Collections.unmodifiableList(result);
+    }
+
     // ---------- Programs ----------
 
     public ProgramModel findProgram(int programID) {
@@ -551,22 +635,87 @@ public class Database {
     // ---------- Courses ----------
 
     public CourseModel findCourse(int courseID) {
-        return courses.get(courseID);
-    }
+        CourseModel officialCourse = courses.get(courseID);
 
-    public CourseModel findCourse(String courseCode) {
-        if (courseCode == null) {
-            return null;
+        if (officialCourse != null) {
+                return officialCourse;
         }
 
-        for (CourseModel course : courses.values()) {
-            if (course.getCourseCode().equalsIgnoreCase(courseCode.trim())) {
+        for (CustomCourseModel course : customCourses.values()) {
+                if (course.getCourseID() == courseID) {
                 return course;
-            }
+                }
         }
 
         return null;
+     }
+
+     public CourseModel findCourse(String courseCode) {
+        if (courseCode == null) {
+                return null;
+        }
+
+        String code = courseCode.trim();
+
+        for (CourseModel course : courses.values()) {
+                if (course.getCourseCode().equalsIgnoreCase(code)) {
+                return course;
+                }
+        }
+
+        return customCourses.get(code.toUpperCase());
+     }
+
+    // ---------- Custom Courses ----------
+
+    public int nextCustomCourseID() {
+        return nextCustomCourseID++;
     }
+
+    public void registerCustomCourse(CustomCourseModel course) {
+        if (course == null) {
+                throw new IllegalArgumentException("Custom course cannot be null.");
+        }
+
+        String code = course.getCourseCode().trim();
+
+        if (findCourse(code) != null) {
+                throw new IllegalArgumentException(
+                        code + " already exists in the course directory.");
+        }
+
+        customCourses.put(code.toUpperCase(), course);
+
+        if (course.getCourseID() >= nextCustomCourseID) {
+                nextCustomCourseID = course.getCourseID() + 1;
+        }
+        }
+
+        public void restoreCustomCourse(CustomCourseModel course) {
+        if (course == null) {
+                throw new IllegalArgumentException("Custom course cannot be null.");
+        }
+
+        String code = course.getCourseCode().trim().toUpperCase();
+
+        CourseModel existing = findCourse(code);
+
+        if (existing != null && !(existing instanceof CustomCourseModel)) {
+                throw new IllegalArgumentException(
+                        code + " conflicts with an official course.");
+        }
+
+        customCourses.put(code, course);
+
+        if (course.getCourseID() >= nextCustomCourseID) {
+                nextCustomCourseID = course.getCourseID() + 1;
+        }
+    }
+
+    public List<CustomCourseModel> getAllCustomCourses() {
+        return Collections.unmodifiableList(
+                new ArrayList<>(customCourses.values()));
+   }
 
     // ---------- Flowcharts ----------
 

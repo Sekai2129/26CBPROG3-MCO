@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
+import java.util.List;
 
 public class DatabaseStorage {
 
@@ -19,7 +20,7 @@ public class DatabaseStorage {
     private static final Path FILE = DIRECTORY.resolve("anny-data.dat");
     private static final Path TEMP_FILE = DIRECTORY.resolve("anny-data.tmp");
 
-    private static final int FILE_VERSION = 2;
+    private static final int FILE_VERSION = 4;
 
     public void save(Database db) throws IOException {
 
@@ -57,6 +58,18 @@ public class DatabaseStorage {
                 }
             }
 
+            // Save custom course definitions
+            List<CustomCourseModel> customCourses = db.getAllCustomCourses();
+
+            out.writeInt(customCourses.size());
+
+            for (CustomCourseModel course : customCourses) {
+                out.writeInt(course.getCourseID());
+                out.writeUTF(course.getCourseCode());
+                out.writeUTF(course.getCourseTitle());
+                out.writeInt(course.getCourseUnits());
+            }
+
             // Save plans
             out.writeInt(db.getAllPlans().size());
 
@@ -88,6 +101,13 @@ public class DatabaseStorage {
                         out.writeUTF(credited.getCreditedFrom());
                     }
                 }
+            }
+
+            // Save transaction history after plans so references can be restored.
+            out.writeInt(db.getAllTransactions().size());
+
+            for (TransactionModel transaction : db.getAllTransactions()) {
+                writeTransaction(out, transaction);
             }
         }
 
@@ -186,6 +206,26 @@ public class DatabaseStorage {
                 db.restoreStudent(student);
             }
 
+            if (version >= 4) {
+                int customCourseCount = in.readInt();
+
+                for (int i = 0; i < customCourseCount; i++) {
+                    int courseID = in.readInt();
+                    String courseCode = in.readUTF();
+                    String courseTitle = in.readUTF();
+                    int academicUnits = in.readInt();
+
+                    CustomCourseModel course = new CustomCourseModel(
+                            courseID,
+                            courseCode,
+                            courseTitle,
+                            academicUnits
+                    );
+
+                    db.restoreCustomCourse(course);
+                }
+            }
+
             // Restore plans
             int planCount = in.readInt();
 
@@ -276,7 +316,147 @@ public class DatabaseStorage {
 
                 db.restorePlan(plan);
             }
+
+            // Version 1 and 2 files did not contain transaction history.
+            if (version >= 3) {
+                int transactionCount = in.readInt();
+
+                for (int i = 0; i < transactionCount; i++) {
+                    db.restoreTransaction(readTransaction(in, db));
+                }
+            }
         }
+    }
+
+    private void writeTransaction(DataOutputStream out,
+                                  TransactionModel transaction) throws IOException {
+        out.writeInt(transaction.getTransactionID());
+        out.writeInt(transaction.getActor().getStudentID());
+        out.writeInt(transaction.getAnnotatedFlowchartID());
+        out.writeUTF(transaction.getTransactionDateTime().toString());
+
+        if (transaction instanceof CourseAdditionTransaction addition) {
+            out.writeByte(1);
+            writeCourseReference(out, addition);
+            out.writeInt(addition.getYear());
+            out.writeInt(addition.getTerm());
+            out.writeInt(addition.getUnitsBefore());
+            out.writeInt(addition.getUnitsAfter());
+
+        } else if (transaction instanceof CourseRemovalTransaction removal) {
+            out.writeByte(2);
+            writeCourseReference(out, removal);
+            out.writeInt(removal.getPreviousYear());
+            out.writeInt(removal.getPreviousTerm());
+            out.writeInt(removal.getUnitsBefore());
+            out.writeInt(removal.getUnitsAfter());
+
+        } else if (transaction instanceof CourseCreditTransaction credit) {
+            out.writeByte(3);
+            writeCourseReference(out, credit);
+            out.writeInt(credit.getPreviousYear());
+            out.writeInt(credit.getPreviousTerm());
+            out.writeUTF(credit.getCreditedFrom());
+            out.writeInt(credit.getUnitsBefore());
+            out.writeInt(credit.getUnitsAfter());
+
+        } else if (transaction instanceof CourseStatusTransaction status) {
+            out.writeByte(4);
+            writeCourseReference(out, status);
+            out.writeUTF(status.getPreviousStatus().name());
+            out.writeUTF(status.getNewStatus().name());
+            out.writeInt(status.getYear());
+            out.writeInt(status.getTerm());
+            out.writeInt(status.getUnitsBefore());
+            out.writeInt(status.getUnitsAfter());
+
+        } else if (transaction instanceof CourseMovementTransaction movement) {
+            out.writeByte(5);
+            writeCourseReference(out, movement);
+            out.writeInt(movement.getPreviousYear());
+            out.writeInt(movement.getPreviousTerm());
+            out.writeInt(movement.getNewYear());
+            out.writeInt(movement.getNewTerm());
+            out.writeInt(movement.getUnitsBefore());
+            out.writeInt(movement.getUnitsAfter());
+
+        } else if (transaction instanceof PlanUpdateTransaction update) {
+            out.writeByte(6);
+            out.writeUTF(update.getUpdateType());
+            out.writeUTF(update.getPreviousValue());
+            out.writeUTF(update.getNewValue());
+
+        } else {
+            throw new IOException("Unsupported transaction type: "
+                    + transaction.getClass().getSimpleName());
+        }
+    }
+
+    private void writeCourseReference(DataOutputStream out,
+                                      CourseTransaction transaction) throws IOException {
+        out.writeUTF(transaction.getCourse().getCourseCode());
+    }
+
+    private TransactionModel readTransaction(DataInputStream in, Database db)
+            throws IOException {
+        int transactionID = in.readInt();
+        int actorID = in.readInt();
+        int planID = in.readInt();
+        LocalDateTime dateTime = LocalDateTime.parse(in.readUTF());
+
+        StudentModel actor = db.findStudent(actorID);
+        if (actor == null) {
+            throw new IOException("Saved transaction's student was not found.");
+        }
+
+        boolean planExists = false;
+        for (AnnotatedFlowchartModel plan : db.getAllPlans()) {
+            if (plan.getAnnotatedFlowchartID() == planID
+                    && plan.getStudent().getStudentID() == actorID) {
+                planExists = true;
+                break;
+            }
+        }
+        if (!planExists) {
+            throw new IOException("Saved transaction's plan was not found.");
+        }
+
+        int transactionType = in.readByte();
+
+        if (transactionType == 6) {
+            String updateType = in.readUTF();
+            String previousValue = in.readUTF();
+            String newValue = in.readUTF();
+            return new PlanUpdateTransaction(transactionID, actor, planID,
+                    dateTime, updateType, previousValue, newValue);
+        }
+
+        String courseCode = in.readUTF();
+        CourseModel course = db.findCourse(courseCode);
+        if (course == null) {
+            throw new IOException("Saved transaction course was not found: "
+                    + courseCode);
+        }
+
+        return switch (transactionType) {
+            case 1 -> new CourseAdditionTransaction(transactionID, actor, planID,
+                    dateTime, course, in.readInt(), in.readInt(),
+                    in.readInt(), in.readInt());
+            case 2 -> new CourseRemovalTransaction(transactionID, actor, planID,
+                    dateTime, course, in.readInt(), in.readInt(),
+                    in.readInt(), in.readInt());
+            case 3 -> new CourseCreditTransaction(transactionID, actor, planID,
+                    dateTime, course, in.readInt(), in.readInt(), in.readUTF(),
+                    in.readInt(), in.readInt());
+            case 4 -> new CourseStatusTransaction(transactionID, actor, planID,
+                    dateTime, course, CourseStatus.valueOf(in.readUTF()),
+                    CourseStatus.valueOf(in.readUTF()), in.readInt(), in.readInt(),
+                    in.readInt(), in.readInt());
+            case 5 -> new CourseMovementTransaction(transactionID, actor, planID,
+                    dateTime, course, in.readInt(), in.readInt(), in.readInt(),
+                    in.readInt(), in.readInt(), in.readInt());
+            default -> throw new IOException("Unknown saved transaction type.");
+        };
     }
 
     private void writeNullableString(DataOutputStream out, String value)

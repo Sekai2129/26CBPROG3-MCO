@@ -368,6 +368,68 @@ public class AnnotatedFlowchartModel implements UnitBearing {
         touch();
     }
 
+    public void assignCourseToFlexibleSlot(AnnotatedCourseModel newCourse) {
+        if (newCourse == null) {
+            throw new IllegalArgumentException("Course cannot be null.");
+        }
+
+        String slotCode = newCourse.getFlexibleSlotCode();
+
+        if (slotCode == null || slotCode.isBlank()) {
+            throw new IllegalArgumentException(
+                "The course must belong to a flexible GE slot."
+            );
+        }
+
+        FlexibleCourseSlotModel slot = findFlexibleSlot(slotCode);
+
+        if (slot == null) {
+            throw new IllegalArgumentException(
+                "Flexible GE slot not found."
+            );
+        }
+
+        if (!slot.isEligible(newCourse.getCourse())) {
+            throw new IllegalArgumentException(
+                "This course is not eligible for the selected slot."
+            );
+        }
+
+        AnnotatedCourseModel current =
+            findCourseForFlexibleSlot(slotCode);
+
+        if (current != null
+                && current.getCourse().getCourseCode().equalsIgnoreCase(
+                    newCourse.getCourse().getCourseCode())) {
+            throw new IllegalArgumentException(
+                "This course is already assigned to the selected slot."
+            );
+        }
+
+        for (AnnotatedCourseModel existing : courses) {
+
+            if (existing == current) {
+                continue;
+            }
+
+            if (existing.getCourse().getCourseCode().equalsIgnoreCase(
+                    newCourse.getCourse().getCourseCode())) {
+                throw new IllegalArgumentException(
+                    "This course is already in your plan."
+                );
+            }
+        }
+
+        recordHistory();
+
+        if (current != null) {
+            courses.remove(current);
+        }
+
+        courses.add(newCourse);
+        touch();
+    }
+
     public boolean removeCourse(AnnotatedCourseModel course) {
         if (course == null || !courses.contains(course)) {
             return false;
