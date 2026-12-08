@@ -29,8 +29,14 @@ public class Database {
     private int nextTransactionID = 1;
 
     public Database() {
-        loadSeedData();
+        this(true);
     }
+    
+    public Database(boolean loadSeedData) {
+        if (loadSeedData) {
+                loadSeedData();
+        }
+}
 
     // ---------- Curriculum seed data ----------
 
@@ -632,7 +638,41 @@ public class Database {
         return new ArrayList<>(programs.values());
     }
 
+    public void addProgram(ProgramModel program) {
+        if (program == null) {
+                throw new IllegalArgumentException("Program cannot be null.");
+        }
+
+        if (programs.containsKey(program.getProgramID())) {
+                throw new IllegalArgumentException(
+                        "Program ID already exists: " + program.getProgramID()
+                );
+        }
+
+        programs.put(program.getProgramID(), program);
+     }
+
     // ---------- Courses ----------
+
+    public void addCourse(CourseModel course) {
+        if (course == null) {
+                throw new IllegalArgumentException("Course cannot be null.");
+        }
+
+        if (courses.containsKey(course.getCourseID())) {
+                throw new IllegalArgumentException(
+                        "Course ID already exists: " + course.getCourseID()
+                );
+        }
+
+        if (findCourse(course.getCourseCode()) != null) {
+                throw new IllegalArgumentException(
+                        "Course code already exists: " + course.getCourseCode()
+                );
+        }
+
+        courses.put(course.getCourseID(), course);
+    }
 
     public CourseModel findCourse(int courseID) {
         CourseModel officialCourse = courses.get(courseID);
@@ -718,6 +758,28 @@ public class Database {
    }
 
     // ---------- Flowcharts ----------
+
+    public void addFlowchart(FlowchartModel flowchart) {
+        if (flowchart == null) {
+                throw new IllegalArgumentException("Flowchart cannot be null.");
+        }
+
+        if (flowcharts.containsKey(flowchart.getFlowchartID())) {
+                throw new IllegalArgumentException(
+                        "Flowchart ID already exists: "
+                                + flowchart.getFlowchartID()
+                );
+        }
+
+        if (findProgram(flowchart.getProgramID()) == null) {
+                throw new IllegalArgumentException(
+                        "Program not found for flowchart ID: "
+                                + flowchart.getFlowchartID()
+                );
+        }
+
+        flowcharts.put(flowchart.getFlowchartID(), flowchart);
+    }
 
     public FlowchartModel findFlowchartByProgram(int programID) {
         for (FlowchartModel flowchart : flowcharts.values()) {

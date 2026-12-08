@@ -13,6 +13,9 @@ import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.stage.Stage;
 
+import com.anny.sql.CurriculumLoader;
+import java.sql.SQLException;
+
 import java.io.IOException;
 
 public class App extends Application {
@@ -33,12 +36,34 @@ public class App extends Application {
 
         primaryStage = stage;
 
-        // Initialize the database
-        database = new Database();
 
-        // Load previously saved accounts and plans
+        // Initialize the database using the official SQL curriculum
+        database = new Database(false);
+
+        try {
+            CurriculumLoader curriculumLoader = new CurriculumLoader();
+            curriculumLoader.loadCurriculum(database);
+
+            System.out.println("Official curriculum loaded from MySQL.");
+
+        } catch (SQLException e) {
+            System.err.println(
+                    "Could not load curriculum from MySQL."
+            );
+            System.err.println(
+                    "Falling back to the built-in curriculum."
+            );
+
+            e.printStackTrace();
+
+            // Discard the partially loaded database.
+            database = new Database();
+        }
+
+        // Restore previously saved accounts, custom courses, and plans
         databaseStorage = new DatabaseStorage();
         databaseStorage.load(database);
+
 
         // Initialize the service controllers
         loginController = new LoginController(database);
