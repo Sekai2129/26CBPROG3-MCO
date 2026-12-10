@@ -162,5 +162,63 @@ CREATE TABLE IF NOT EXISTS student_credentials (
     ON DELETE CASCADE
     );
 
+CREATE TABLE annotated_flowchart (
+                                     annotated_flowchart_id INT NOT NULL AUTO_INCREMENT,
+                                     student_id INT NOT NULL,
+                                     flowchart_id INT NOT NULL,
+                                     annotated_name VARCHAR(120) NOT NULL,
+                                     annotated_saved BOOLEAN NOT NULL DEFAULT FALSE,
+                                     annotated_extra_years INT NOT NULL DEFAULT 0,
+                                     annotated_updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
+                                     PRIMARY KEY (annotated_flowchart_id),
+
+                                     UNIQUE KEY unique_student_plan (student_id),
+
+                                     CONSTRAINT fk_annotated_flowchart_student
+                                         FOREIGN KEY (student_id)
+                                             REFERENCES student (student_id)
+                                             ON DELETE CASCADE,
+
+                                     CONSTRAINT fk_annotated_flowchart_base
+                                         FOREIGN KEY (flowchart_id)
+                                             REFERENCES flowchart (flowchart_id),
+
+                                     CONSTRAINT chk_annotated_extra_years
+                                         CHECK (annotated_extra_years >= 0)
+);
+
+
+
+CREATE TABLE annotated_course (
+                                  ac_id INT NOT NULL AUTO_INCREMENT,
+                                  annotated_flowchart_id INT NOT NULL,
+                                  course_id INT NOT NULL,
+                                  ac_annotated_status VARCHAR(20) NOT NULL,
+                                  ac_annotated_year INT NOT NULL,
+                                  ac_annotated_term INT NOT NULL,
+
+                                  PRIMARY KEY (ac_id),
+
+                                  KEY idx_annotated_flowchart (annotated_flowchart_id),
+                                  KEY idx_annotated_course (course_id),
+
+                                  CONSTRAINT fk_annotated_course_plan
+                                      FOREIGN KEY (annotated_flowchart_id)
+                                          REFERENCES annotated_flowchart (annotated_flowchart_id)
+                                          ON DELETE CASCADE,
+
+                                  CONSTRAINT fk_annotated_course_course
+                                      FOREIGN KEY (course_id)
+                                          REFERENCES course (course_id),
+
+                                  CONSTRAINT chk_annotated_course_status
+                                      CHECK (ac_annotated_status IN ('PLANNED', 'TAKING', 'COMPLETED')),
+
+                                  CONSTRAINT chk_annotated_course_year
+                                      CHECK (ac_annotated_year >= 1),
+
+                                  CONSTRAINT chk_annotated_course_term
+                                      CHECK (ac_annotated_term >= 1 AND ac_annotated_term <= 3)
+);
 
