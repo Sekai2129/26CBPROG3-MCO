@@ -18,6 +18,9 @@ import java.sql.SQLException;
 
 import java.io.IOException;
 
+import com.anny.sql.StudentRepository;
+import com.anny.sql.AnnotatedFlowchartRepository;
+
 public class App extends Application {
 
     private static Stage primaryStage;
@@ -36,36 +39,43 @@ public class App extends Application {
 
         primaryStage = stage;
 
-
-        // Initialize the database using the official SQL curriculum
         database = new Database(false);
+        databaseStorage = new DatabaseStorage();
+
+        boolean sqlLoaded = false;
 
         try {
+            // Load the official curriculum.
             CurriculumLoader curriculumLoader = new CurriculumLoader();
             curriculumLoader.loadCurriculum(database);
 
-            System.out.println("Official curriculum loaded from MySQL.");
+            // Load student accounts from MySQL.
+            com.anny.sql.StudentRepository studentRepository =
+                    new com.anny.sql.StudentRepository();
+
+            database.replaceStudents(studentRepository.findAll());
+
+            // Load annotated plans after their students and curriculum.
+            com.anny.sql.AnnotatedFlowchartRepository planRepository =
+                    new com.anny.sql.AnnotatedFlowchartRepository();
+
+            planRepository.loadPlans(database);
+
+            sqlLoaded = true;
+
+            System.out.println("Curriculum, students, and plans loaded from MySQL.");
 
         } catch (SQLException e) {
-            System.err.println(
-                    "Could not load curriculum from MySQL."
-            );
-            System.err.println(
-                    "Falling back to the built-in curriculum."
-            );
-
+            System.err.println("Could not load application data from MySQL.");
+            System.err.println("Falling back to local storage.");
             e.printStackTrace();
 
-            // Discard the partially loaded database.
+            // Restore the built-in curriculum and local saved data.
             database = new Database();
+            databaseStorage.load(database);
         }
 
-        // Restore previously saved accounts, custom courses, and plans
-        databaseStorage = new DatabaseStorage();
-        databaseStorage.load(database);
-
-
-        // Initialize the service controllers
+        // Initialize the service controllers.
         loginController = new LoginController(database);
         studentController = new StudentController(database, databaseStorage);
         flowchartController = new AnnotatedFlowchartController(database, databaseStorage);

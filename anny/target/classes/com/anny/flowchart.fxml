@@ -17,7 +17,6 @@
             prefHeight="850"
             style="-fx-background-color: #f4f6f5;">
 
-    <!-- HEADER -->
     <top>
         <HBox alignment="CENTER_LEFT"
               spacing="20"
@@ -41,14 +40,12 @@
 
             <HBox HBox.hgrow="ALWAYS"/>
 
-              <Button text="Save Plan"
-                     fx:id="saveButton"
-                     onAction="#handleSavePlan"/>
-
+            <Button text="Save Plan"
+                    fx:id="saveButton"
+                    onAction="#handleSavePlan"/>
         </HBox>
     </top>
 
-    <!-- MAIN CONTENT -->
     <center>
         <HBox spacing="15">
 
@@ -56,10 +53,9 @@
                 <Insets top="20" right="20" bottom="20" left="20"/>
             </padding>
 
-            <!-- FLOWCHART AREA -->
             <VBox spacing="12" HBox.hgrow="ALWAYS">
 
-              <HBox alignment="CENTER_LEFT" spacing="10">
+                <HBox alignment="CENTER_LEFT" spacing="10">
 
                     <Label text="Course Flowchart"
                            style="-fx-font-size: 20px; -fx-font-weight: bold;"/>
@@ -89,7 +85,6 @@
                     <Label fx:id="totalUnitsLabel"
                            text="0"
                            style="-fx-font-weight: bold;"/>
-
                 </HBox>
 
                 <ScrollPane fitToHeight="false"
@@ -104,10 +99,8 @@
                     </content>
 
                 </ScrollPane>
-
             </VBox>
 
-            <!-- RIGHT COURSE DETAILS PANEL -->
             <VBox spacing="12"
                   prefWidth="270"
                   minWidth="270"
@@ -118,42 +111,60 @@
                     <Insets top="15" right="15" bottom="15" left="15"/>
                 </padding>
 
-              <Label fx:id="detailsTitleLabel" text="Course Details"
-                     style="-fx-font-size: 17px; -fx-font-weight: bold;"/>
+                <Label fx:id="detailsTitleLabel"
+                       text="Course Details"
+                       style="-fx-font-size: 17px; -fx-font-weight: bold;"/>
 
                 <Separator/>
 
-              <Label fx:id="courseCodeHeadingLabel" text="Course Code"
-                     style="-fx-font-weight: bold;"/>
+                <Label fx:id="courseCodeHeadingLabel"
+                       text="Course Code"
+                       style="-fx-font-weight: bold;"/>
 
                 <Label fx:id="courseCodeLabel"
                        text="Select a course"
                        wrapText="true"/>
 
-              <Label fx:id="courseNameHeadingLabel" text="Course Name"
-                     style="-fx-font-weight: bold;"/>
+                <Label fx:id="courseNameHeadingLabel"
+                       text="Course Name"
+                       style="-fx-font-weight: bold;"/>
 
                 <Label fx:id="courseNameLabel"
                        text="No course selected"
                        wrapText="true"/>
 
-              <Label fx:id="unitsHeadingLabel" text="Units"
-                     style="-fx-font-weight: bold;"/>
+                <Label fx:id="flexibleCourseHeadingLabel"
+                       text="Assigned GE Course"
+                       style="-fx-font-weight: bold;"
+                       visible="false"
+                       managed="false"/>
+
+                <ComboBox fx:id="flexibleCourseComboBox"
+                          promptText="Select GE course"
+                          maxWidth="Infinity"
+                          visible="false"
+                          managed="false"/>
+
+                <Label fx:id="unitsHeadingLabel"
+                       text="Units"
+                       style="-fx-font-weight: bold;"/>
 
                 <Label fx:id="courseUnitsLabel"
                        text="-"/>
 
                 <Separator/>
 
-              <Label fx:id="statusHeadingLabel" text="Course Status"
-                     style="-fx-font-weight: bold;"/>
+                <Label fx:id="statusHeadingLabel"
+                       text="Course Status"
+                       style="-fx-font-weight: bold;"/>
 
                 <ComboBox fx:id="courseStatusComboBox"
                           promptText="Select status"
                           maxWidth="Infinity"/>
 
-              <Label fx:id="prerequisitesHeadingLabel" text="Prerequisites"
-                     style="-fx-font-weight: bold;"/>
+                <Label fx:id="prerequisitesHeadingLabel"
+                       text="Prerequisites"
+                       style="-fx-font-weight: bold;"/>
 
                 <Label fx:id="prerequisitesLabel"
                        text="-"
@@ -166,23 +177,22 @@
                        text="No course selected"
                        wrapText="true"
                        style="-fx-text-fill: #666666;"/>
-              
-              <Button fx:id="resetOriginalButton"
-                     text="Reset to Original Position"
-                     maxWidth="Infinity"
-                     onAction="#handleResetOriginal"
-                     disable="true"/>
 
-              <Separator/>
+                <Button fx:id="resetOriginalButton"
+                        text="Reset to Original Position"
+                        maxWidth="Infinity"
+                        onAction="#handleResetOriginal"
+                        disable="true"/>
 
-              <Button fx:id="removeCourseButton"
-                      text="Remove Selected Course"
-                      maxWidth="Infinity"
-                      onAction="#handleRemoveCourse"
-                      disable="true"/>
+                <Separator/>
+
+                <Button fx:id="removeCourseButton"
+                        text="Remove Selected Course"
+                        maxWidth="Infinity"
+                        onAction="#handleRemoveCourse"
+                        disable="true"/>
 
             </VBox>
-
         </HBox>
     </center>
 

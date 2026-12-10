@@ -3,110 +3,94 @@ package com.anny.service;
 import com.anny.data.Database;
 import com.anny.data.DatabaseStorage;
 import com.anny.model.*;
+import com.anny.sql.AnnotatedFlowchartRepository;
 
-import java.io.IOException;
+import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Processes 2.0 and 3.0: get the flowchart, annotate it, and save it.
- * No GUI code here. Methods that can fail return a String:
- *   null = it worked, otherwise = a friendly message the view can show.
- *
- * RULE 1 (a student only touches their own plan): every method takes the logged-in
- * StudentModel and looks the plan up through that student. No method accepts a plan ID,
- * so there is no way to reach somebody else's plan.
- *
- * Every call that can throw IllegalArgumentException from the model
- * (constructors and setters) is wrapped in try/catch here.
- */
 public class AnnotatedFlowchartController {
 
-    private static final String NO_PLAN = "You do not have a plan yet. Create one first.";
+    private static final String NO_PLAN =
+            "You do not have a plan yet. Create one first.";
 
     private final Database db;
     private final DatabaseStorage storage;
+    private final AnnotatedFlowchartRepository planRepository;
 
     public AnnotatedFlowchartController(Database db, DatabaseStorage storage) {
         this.db = db;
         this.storage = storage;
+        this.planRepository = new AnnotatedFlowchartRepository();
     }
 
-    // ---------- Getting the plan ----------
-
-    /** The student's plan, or null if they have none yet. */
     public AnnotatedFlowchartModel getPlanFor(StudentModel student) {
-        if (student == null) {
-            return null;
-        }
+        if (student == null) return null;
         return db.findPlanByStudent(student.getStudentID());
     }
 
-    /** Official course details (requisites, units) for the course details window. */
     public CourseModel getCourse(String courseCode) {
         return db.findCourse(courseCode);
     }
 
-    /** Returns the transaction history belonging to the logged-in student's plan. */
     public List<TransactionModel> getTransactionsFor(StudentModel student) {
         AnnotatedFlowchartModel plan = getPlanFor(student);
-
-        if (plan == null) {
-            return new ArrayList<>();
-        }
-
+        if (plan == null) return new ArrayList<>();
         return db.getTransactionsForPlan(plan.getAnnotatedFlowchartID());
     }
 
-    /** Creates the student's plan as a copy of their program's official flowchart. */
     public String createPlan(StudentModel student) {
-        if (student == null) {
-            return "Please log in first.";
-        }
-        if (getPlanFor(student) != null) {
-            return "You already have a plan.";
-        }
-        FlowchartModel flowchart = db.findFlowchartByProgram(student.getProgram().getProgramID());
+        if (student == null) return "Please log in first.";
+        if (getPlanFor(student) != null) return "You already have a plan.";
+
+        FlowchartModel flowchart =
+                db.findFlowchartByProgram(student.getProgram().getProgramID());
+
         if (flowchart == null) {
             return "No official flowchart was found for your program.";
         }
+
         try {
-            AnnotatedFlowchartModel plan = new AnnotatedFlowchartModel(db.nextPlanID(), student,
-                    flowchart, student.getStudentName() + "'s plan");
+            AnnotatedFlowchartModel plan = new AnnotatedFlowchartModel(
+                    db.nextPlanID(), student, flowchart,
+                    student.getStudentName() + "'s plan");
+
             for (FlowchartCourseModel fc : flowchart.getDefaultCourses()) {
-                // Assumption: terms before the student's current term are already completed.
-                boolean inThePast = isBefore(fc.getDefaultYear(), fc.getDefaultTerm(),
+                boolean inThePast = isBefore(
+                        fc.getDefaultYear(), fc.getDefaultTerm(),
                         student.getStudentYear(), student.getStudentTerm());
-                CourseStatus status = inThePast ? CourseStatus.COMPLETED : CourseStatus.PLANNED;
-                plan.addCourse(new RegularAnnotatedCourse(db.nextAnnotatedCourseID(),
-                        fc.getCourse(), fc.getDefaultYear(), fc.getDefaultTerm(), status));
+
+                CourseStatus status = inThePast
+                        ? CourseStatus.COMPLETED : CourseStatus.PLANNED;
+
+                plan.addCourse(new RegularAnnotatedCourse(
+                        db.nextAnnotatedCourseID(), fc.getCourse(),
+                        fc.getDefaultYear(), fc.getDefaultTerm(), status));
             }
+
             plan.markSaved();
             db.addPlan(plan);
-            recordPlanUpdate(student, plan, "Plan Created", "No plan",
-                    plan.getAnnotatedName());
 
-            return saveToDisk();
+            recordPlanUpdate(student, plan, "Plan Created",
+                    "No plan", plan.getAnnotatedName());
+
+            return null;
+
         } catch (IllegalArgumentException e) {
             return "Could not create the plan: " + e.getMessage();
         }
     }
 
+    public String moveCourse(
+            StudentModel student, String courseCode, int year, int term) {
 
-
-    // ---------- Changing the plan ----------
-
-    /** Moves a course. Invalid placements are allowed and shown as warnings. */
-    public String moveCourse(StudentModel student, String courseCode, int year, int term) {
         AnnotatedFlowchartModel plan = getPlanFor(student);
-        if (plan == null) {
-            return NO_PLAN;
-        }
+        if (plan == null) return NO_PLAN;
+
         AnnotatedCourseModel course = plan.findCourse(courseCode);
-        if (course == null) {
-            return courseCode + " is not in your plan.";
-        }
+        if (course == null) return courseCode + " is not in your plan.";
+
         int previousYear = course.getYear();
         int previousTerm = course.getTerm();
         int unitsBefore = plan.getCountedUnits();
@@ -117,6 +101,7 @@ public class AnnotatedFlowchartController {
             if (result == null
                     && (previousYear != course.getYear()
                     || previousTerm != course.getTerm())) {
+
                 db.addTransaction(new CourseMovementTransaction(
                         db.nextTransactionID(), student,
                         plan.getAnnotatedFlowchartID(), LocalDateTime.now(),
@@ -126,74 +111,61 @@ public class AnnotatedFlowchartController {
             }
 
             return result;
+
         } catch (IllegalArgumentException e) {
             return e.getMessage();
         }
     }
 
-    /** Adds a course from your program's flowchart as a regular course. */
-    public String addCourse(StudentModel student, String courseCode, int year, int term,
-                            CourseStatus status) {
+    public String addCourse(
+            StudentModel student, String courseCode,
+            int year, int term, CourseStatus status) {
+
         AnnotatedFlowchartModel plan = getPlanFor(student);
-        if (plan == null) {
-            return NO_PLAN;
-        }
+        if (plan == null) return NO_PLAN;
+
         CourseModel course = db.findCourse(courseCode);
-        if (course == null) {
-            return "Course not found.";
-        }
+        if (course == null) return "Course not found.";
+
         if (!plan.getBaseFlowchart().containsCourse(course.getCourseCode())) {
-            return course.getCourseCode() + " is not on your program's flowchart.";
+            return course.getCourseCode()
+                    + " is not on your program's flowchart.";
         }
+
         int unitsBefore = plan.getCountedUnits();
 
         try {
-            plan.addCourse(new RegularAnnotatedCourse(db.nextAnnotatedCourseID(),
-                    course, year, term, status));
+            plan.addCourse(new RegularAnnotatedCourse(
+                    db.nextAnnotatedCourseID(), course, year, term, status));
+
             db.addTransaction(new CourseAdditionTransaction(
                     db.nextTransactionID(), student,
                     plan.getAnnotatedFlowchartID(), LocalDateTime.now(),
                     course, year, term, unitsBefore, plan.getCountedUnits()));
+
             return null;
+
         } catch (IllegalArgumentException e) {
             return e.getMessage();
         }
     }
 
-
-    /** Adds a manually created course to the student's plan. */
     public String addCustomCourse(
-            StudentModel student,
-            String courseCode,
-            String courseTitle,
-            int academicUnits,
-            int year,
-            int term,
-            CourseStatus status) {
+            StudentModel student, String courseCode, String courseTitle,
+            int academicUnits, int year, int term, CourseStatus status) {
 
-        if (student == null) {
-            return "Student cannot be null.";
-        }
-
+        if (student == null) return "Student cannot be null.";
         if (courseCode == null || courseCode.isBlank()) {
             return "Course code cannot be empty.";
         }
-
         if (courseTitle == null || courseTitle.isBlank()) {
             return "Course title cannot be empty.";
         }
-
-        if (academicUnits < 0) {
-            return "Academic units cannot be negative.";
-        }
-
+        if (academicUnits < 0) return "Academic units cannot be negative.";
         if (year < 1 || term < 1 || term > 3) {
             return "Invalid year or term.";
         }
-
-        if (status == null) {
-            return "Course status cannot be empty.";
-        }
+        if (status == null) return "Course status cannot be empty.";
 
         String code = courseCode.trim().toUpperCase();
         String title = courseTitle.trim();
@@ -203,88 +175,55 @@ public class AnnotatedFlowchartController {
         }
 
         AnnotatedFlowchartModel plan = getPlanFor(student);
-
-        if (plan == null) {
-            return "No flowchart plan was found.";
-        }
-
+        if (plan == null) return "No flowchart plan was found.";
         if (plan.findCourse(code) != null) {
             return code + " is already in your plan.";
         }
 
         try {
             CustomCourseModel customCourse = new CustomCourseModel(
-                    db.nextCustomCourseID(),
-                    code,
-                    title,
-                    academicUnits
-            );
+                    db.nextCustomCourseID(), code, title, academicUnits);
 
-            RegularAnnotatedCourse annotatedCourse = new RegularAnnotatedCourse(
-                    db.nextAnnotatedCourseID(),
-                    customCourse,
-                    year,
-                    term,
-                    status
-            );
+            RegularAnnotatedCourse annotatedCourse =
+                    new RegularAnnotatedCourse(
+                            db.nextAnnotatedCourseID(), customCourse,
+                            year, term, status);
 
             int unitsBefore = plan.getCountedUnits();
 
             plan.addCourse(annotatedCourse);
-
             db.registerCustomCourse(customCourse);
 
-            int unitsAfter = plan.getCountedUnits();
-
             db.addTransaction(new CourseAdditionTransaction(
-                    db.nextTransactionID(),
-                    student,
-                    plan.getAnnotatedFlowchartID(),
-                    java.time.LocalDateTime.now(),
-                    customCourse,
-                    year,
-                    term,
-                    unitsBefore,
-                    unitsAfter
-            ));
+                    db.nextTransactionID(), student,
+                    plan.getAnnotatedFlowchartID(), LocalDateTime.now(),
+                    customCourse, year, term,
+                    unitsBefore, plan.getCountedUnits()));
 
             return null;
-
 
         } catch (IllegalArgumentException | IllegalStateException e) {
             return e.getMessage();
         }
     }
 
-
-
-    /**
-     * Adds an eligible course to an unfulfilled flexible curriculum slot.
-     */
     public String addFlexibleCourse(
-            StudentModel student,
-            String slotCode,
-            String courseCode,
-            int year,
-            int term,
-            CourseStatus status) {
+            StudentModel student, String slotCode, String courseCode,
+            int year, int term, CourseStatus status) {
 
         try {
-
             AnnotatedFlowchartModel plan = getPlanFor(student);
+            if (plan == null) return NO_PLAN;
 
             FlexibleCourseSlotModel slot = plan.findFlexibleSlot(slotCode);
 
             if (slot == null) {
-                throw new IllegalArgumentException(
-                    "Flexible GE slot not found."
-                );
+                throw new IllegalArgumentException("Flexible GE slot not found.");
             }
 
             CourseModel selectedCourse = null;
 
             for (CourseModel eligibleCourse : slot.getEligibleCourses()) {
-
                 if (eligibleCourse.getCourseCode().equalsIgnoreCase(courseCode)) {
                     selectedCourse = eligibleCourse;
                     break;
@@ -293,76 +232,51 @@ public class AnnotatedFlowchartController {
 
             if (selectedCourse == null) {
                 throw new IllegalArgumentException(
-                    "This course is not eligible for the selected slot."
-                );
+                        "This course is not eligible for the selected slot.");
             }
 
             AnnotatedCourseModel current =
-                plan.findCourseForFlexibleSlot(slotCode);
+                    plan.findCourseForFlexibleSlot(slotCode);
 
             if (current != null
-                    && current.getCourse().getCourseCode().equalsIgnoreCase(
-                        courseCode)) {
+                    && current.getCourse().getCourseCode()
+                    .equalsIgnoreCase(courseCode)) {
                 return null;
             }
 
             int unitsBefore = plan.getCountedUnits();
 
-            int assignedYear = current == null
-                ? year
-                : current.getYear();
-
-            int assignedTerm = current == null
-                ? term
-                : current.getTerm();
-
-            CourseStatus assignedStatus = current == null
-                ? status
-                : current.getStatus();
+            int assignedYear = current == null ? year : current.getYear();
+            int assignedTerm = current == null ? term : current.getTerm();
+            CourseStatus assignedStatus =
+                    current == null ? status : current.getStatus();
 
             if (current != null) {
-
                 int unitsAfterRemoval =
-                    unitsBefore - current.getCountedUnits();
+                        unitsBefore - current.getCountedUnits();
 
                 db.addTransaction(new CourseRemovalTransaction(
-                    db.nextTransactionID(),
-                    student,
-                    plan.getAnnotatedFlowchartID(),
-                    java.time.LocalDateTime.now(),
-                    current.getCourse(),
-                    current.getYear(),
-                    current.getTerm(),
-                    unitsBefore,
-                    unitsAfterRemoval
-                ));
+                        db.nextTransactionID(), student,
+                        plan.getAnnotatedFlowchartID(), LocalDateTime.now(),
+                        current.getCourse(), current.getYear(),
+                        current.getTerm(), unitsBefore, unitsAfterRemoval));
             }
 
-            RegularAnnotatedCourse replacement =
-                new RegularAnnotatedCourse(
-                    db.nextAnnotatedCourseID(),
-                    selectedCourse,
-                    assignedYear,
-                    assignedTerm,
-                    assignedStatus,
-                    slotCode
-                );
+            RegularAnnotatedCourse replacement = new RegularAnnotatedCourse(
+                    db.nextAnnotatedCourseID(), selectedCourse,
+                    assignedYear, assignedTerm, assignedStatus, slotCode);
 
             plan.assignCourseToFlexibleSlot(replacement);
 
             int unitsAfter = plan.getCountedUnits();
 
             db.addTransaction(new CourseAdditionTransaction(
-                db.nextTransactionID(),
-                student,
-                plan.getAnnotatedFlowchartID(),
-                java.time.LocalDateTime.now(),
-                selectedCourse,
-                assignedYear,
-                assignedTerm,
-                current == null ? unitsBefore : unitsBefore - current.getCountedUnits(),
-                unitsAfter
-            ));
+                    db.nextTransactionID(), student,
+                    plan.getAnnotatedFlowchartID(), LocalDateTime.now(),
+                    selectedCourse, assignedYear, assignedTerm,
+                    current == null ? unitsBefore
+                            : unitsBefore - current.getCountedUnits(),
+                    unitsAfter));
 
             return null;
 
@@ -371,36 +285,35 @@ public class AnnotatedFlowchartController {
         }
     }
 
-    /**
-     * Credits a course already in the plan (for example, for a shiftee). It stays in the same
-     * term as history but no longer counts toward the unit totals.
-     */
-    public String creditCourse(StudentModel student, String courseCode, String creditedFrom) {
+    public String creditCourse(
+            StudentModel student, String courseCode, String creditedFrom) {
+
         AnnotatedFlowchartModel plan = getPlanFor(student);
-        if (plan == null) {
-            return NO_PLAN;
-        }
+        if (plan == null) return NO_PLAN;
+
         AnnotatedCourseModel existing = plan.findCourse(courseCode);
-        if (existing == null) {
-            return courseCode + " is not in your plan.";
-        }
+        if (existing == null) return courseCode + " is not in your plan.";
+
         int previousYear = existing.getYear();
         int previousTerm = existing.getTerm();
         int unitsBefore = plan.getCountedUnits();
 
         try {
-            // Build the new one first: if this throws, the plan is still untouched.
             CreditedAnnotatedCourse credited = new CreditedAnnotatedCourse(
                     db.nextAnnotatedCourseID(), existing.getCourse(),
                     previousYear, previousTerm, creditedFrom);
+
             plan.removeCourse(existing);
             plan.addCourse(credited);
+
             db.addTransaction(new CourseCreditTransaction(
                     db.nextTransactionID(), student,
                     plan.getAnnotatedFlowchartID(), LocalDateTime.now(),
                     existing.getCourse(), previousYear, previousTerm,
                     creditedFrom, unitsBefore, plan.getCountedUnits()));
+
             return null;
+
         } catch (IllegalArgumentException e) {
             return e.getMessage();
         }
@@ -408,13 +321,11 @@ public class AnnotatedFlowchartController {
 
     public String removeCourse(StudentModel student, String courseCode) {
         AnnotatedFlowchartModel plan = getPlanFor(student);
-        if (plan == null) {
-            return NO_PLAN;
-        }
+        if (plan == null) return NO_PLAN;
+
         AnnotatedCourseModel course = plan.findCourse(courseCode);
-        if (course == null) {
-            return courseCode + " is not in your plan.";
-        }
+        if (course == null) return courseCode + " is not in your plan.";
+
         int previousYear = course.getYear();
         int previousTerm = course.getTerm();
         int unitsBefore = plan.getCountedUnits();
@@ -430,18 +341,14 @@ public class AnnotatedFlowchartController {
         return null;
     }
 
-    public String setCourseStatus(StudentModel student, String courseCode, CourseStatus status) {
-        AnnotatedFlowchartModel plan = getPlanFor(student);
+    public String setCourseStatus(
+            StudentModel student, String courseCode, CourseStatus status) {
 
-        if (plan == null) {
-            return NO_PLAN;
-        }
+        AnnotatedFlowchartModel plan = getPlanFor(student);
+        if (plan == null) return NO_PLAN;
 
         AnnotatedCourseModel course = plan.findCourse(courseCode);
-
-        if (course == null) {
-            return courseCode + " is not in your plan.";
-        }
+        if (course == null) return courseCode + " is not in your plan.";
 
         CourseStatus previousStatus = course.getStatus();
         int year = course.getYear();
@@ -460,25 +367,21 @@ public class AnnotatedFlowchartController {
             }
 
             return null;
+
         } catch (IllegalArgumentException e) {
             return e.getMessage();
         }
     }
 
     public String setTermCourseStatuses(
-        StudentModel student,
-        int year,
-        int term,
-        CourseStatus status) {
+            StudentModel student, int year, int term, CourseStatus status) {
 
         AnnotatedFlowchartModel plan = getPlanFor(student);
-
-        if (plan == null) {
-            return NO_PLAN;
-        }
+        if (plan == null) return NO_PLAN;
 
         List<AnnotatedCourseModel> affectedCourses =
                 new ArrayList<>(plan.getCoursesForTerm(year, term));
+
         List<CourseStatus> previousStatuses = new ArrayList<>();
 
         for (AnnotatedCourseModel course : affectedCourses) {
@@ -513,24 +416,22 @@ public class AnnotatedFlowchartController {
     public boolean undo(StudentModel student) {
         AnnotatedFlowchartModel plan = getPlanFor(student);
 
-        if (plan == null || !plan.undo()) {
-            return false;
-        }
+        if (plan == null || !plan.undo()) return false;
 
-        recordPlanUpdate(student, plan, "Undo", "Current plan state",
-                "Previous plan state");
+        recordPlanUpdate(student, plan, "Undo",
+                "Current plan state", "Previous plan state");
+
         return true;
     }
 
     public boolean redo(StudentModel student) {
         AnnotatedFlowchartModel plan = getPlanFor(student);
 
-        if (plan == null || !plan.redo()) {
-            return false;
-        }
+        if (plan == null || !plan.redo()) return false;
 
-        recordPlanUpdate(student, plan, "Redo", "Previous plan state",
-                "Restored plan state");
+        recordPlanUpdate(student, plan, "Redo",
+                "Previous plan state", "Restored plan state");
+
         return true;
     }
 
@@ -546,9 +447,8 @@ public class AnnotatedFlowchartController {
 
     public String setExtraYears(StudentModel student, int extraYears) {
         AnnotatedFlowchartModel plan = getPlanFor(student);
-        if (plan == null) {
-            return NO_PLAN;
-        }
+        if (plan == null) return NO_PLAN;
+
         int previousExtraYears = plan.getAnnotatedExtraYears();
 
         try {
@@ -561,6 +461,7 @@ public class AnnotatedFlowchartController {
             }
 
             return null;
+
         } catch (IllegalArgumentException e) {
             return e.getMessage();
         }
@@ -568,9 +469,8 @@ public class AnnotatedFlowchartController {
 
     public String renamePlan(StudentModel student, String newName) {
         AnnotatedFlowchartModel plan = getPlanFor(student);
-        if (plan == null) {
-            return NO_PLAN;
-        }
+        if (plan == null) return NO_PLAN;
+
         String previousName = plan.getAnnotatedName();
 
         try {
@@ -582,45 +482,29 @@ public class AnnotatedFlowchartController {
             }
 
             return null;
+
         } catch (IllegalArgumentException e) {
             return e.getMessage();
         }
     }
 
-    // ---------- Problems and saving ----------
-
-    /** Every problem in the plan, to show as flags. Empty list = no problems. */
     public List<String> getProblems(StudentModel student) {
         AnnotatedFlowchartModel plan = getPlanFor(student);
-        if (plan == null) {
-            return new java.util.ArrayList<>();
-        }
+        if (plan == null) return new ArrayList<>();
         return plan.getAllProblems();
     }
 
     public String saveDraft(StudentModel student) {
         AnnotatedFlowchartModel plan = getPlanFor(student);
-
-        if (plan == null) {
-            return NO_PLAN;
-        }
+        if (plan == null) return NO_PLAN;
 
         plan.markSaved();
-
-        try {
-            storage.save(db);
-            return null;
-        } catch (IOException e) {
-            return "Could not save your plan: " + e.getMessage();
-        }
+        return savePlanToSQL(plan);
     }
 
     public String saveFinal(StudentModel student) {
         AnnotatedFlowchartModel plan = getPlanFor(student);
-
-        if (plan == null) {
-            return NO_PLAN;
-        }
+        if (plan == null) return NO_PLAN;
 
         List<String> problems = plan.getAllProblems();
 
@@ -630,38 +514,30 @@ public class AnnotatedFlowchartController {
         }
 
         plan.markSaved();
+        return savePlanToSQL(plan);
+    }
 
+    private String savePlanToSQL(AnnotatedFlowchartModel plan) {
         try {
-            storage.save(db);
+            planRepository.savePlan(plan);
             return null;
-        } catch (IOException e) {
-            return "Could not save your plan: " + e.getMessage();
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return "Could not save your plan to the database: " + e.getMessage();
         }
     }
 
-    // ---------- Helper ----------
-    // True if (y1, t1) comes strictly before (y2, t2).
     private static boolean isBefore(int y1, int t1, int y2, int t2) {
         return y1 < y2 || (y1 == y2 && t1 < t2);
     }
 
-    private void recordPlanUpdate(StudentModel student,
-                                  AnnotatedFlowchartModel plan,
-                                  String updateType,
-                                  String previousValue,
-                                  String newValue) {
+    private void recordPlanUpdate(
+            StudentModel student, AnnotatedFlowchartModel plan,
+            String updateType, String previousValue, String newValue) {
+
         db.addTransaction(new PlanUpdateTransaction(
                 db.nextTransactionID(), student,
                 plan.getAnnotatedFlowchartID(), LocalDateTime.now(),
                 updateType, previousValue, newValue));
-    }
-
-    private String saveToDisk() {
-        try {
-            storage.save(db);
-            return null;
-        } catch (IOException e) {
-            return "Could not save your data: " + e.getMessage();
-        }
     }
 }

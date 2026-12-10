@@ -21,6 +21,7 @@ com/anny/data/Database.class
 com/anny/model/AnnotatedCourseModel.class
 com/anny/model/CourseRemovalTransaction.class
 com/anny/model/AnnotatedFlowchartModel.class
+com/anny/sql/AnnotatedFlowchartRepository.class
 com/anny/security/PasswordHasherTest.class
 com/anny/sql/CourseRepository.class
 com/anny/service/LoginController.class

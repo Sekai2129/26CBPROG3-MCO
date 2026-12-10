@@ -291,7 +291,7 @@ public class DatabaseStorage {
                         }
 
                         if (flexibleSlotCode != null) {
-                            plan.addCourseForFlexibleSlot(regular);
+                            plan.restoreCourse(regular);
                         } else {
                             plan.addCourse(regular);
                         }
@@ -305,7 +305,7 @@ public class DatabaseStorage {
                                         creditedFrom
                                 );
 
-                        plan.addCourse(credited);
+                        plan.restoreCourse(credited);
 
                     } else {
                         throw new IOException("Unknown saved course type.");

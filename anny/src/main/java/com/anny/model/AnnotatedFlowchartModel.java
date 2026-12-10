@@ -326,35 +326,29 @@ public class AnnotatedFlowchartModel implements UnitBearing {
         touch();
     }
 
-    /** Adds a selected GE course to fulfill a flexible curriculum slot. */
-    public void addCourseForFlexibleSlot(AnnotatedCourseModel course) {
+    /**
+     * Restores a course loaded from SQL without recording undo history
+     * or marking the plan as modified.
+     */
+    public void restoreCourse(AnnotatedCourseModel course) {
         if (course == null) {
             throw new IllegalArgumentException("Course cannot be null.");
         }
 
         String slotCode = course.getFlexibleSlotCode();
 
-        if (slotCode == null || slotCode.isBlank()) {
-            throw new IllegalArgumentException(
-                    "The course is not assigned to a flexible slot.");
-        }
+        if (slotCode != null) {
+            FlexibleCourseSlotModel slot = findFlexibleSlot(slotCode);
 
-        FlexibleCourseSlotModel slot = findFlexibleSlot(slotCode);
+            if (slot == null || !slot.isEligible(course.getCourse())) {
+                throw new IllegalArgumentException(
+                        "Invalid flexible slot assignment.");
+            }
 
-        if (slot == null) {
-            throw new IllegalArgumentException(
-                    slotCode + " does not exist in this curriculum.");
-        }
-
-        if (!slot.isEligible(course.getCourse())) {
-            throw new IllegalArgumentException(
-                    course.getCourse().getCourseCode()
-                    + " is not an eligible course for " + slotCode + ".");
-        }
-
-        if (isFlexibleSlotFulfilled(slotCode)) {
-            throw new IllegalArgumentException(
-                    slotCode + " already has a selected course.");
+            if (isFlexibleSlotFulfilled(slotCode)) {
+                throw new IllegalArgumentException(
+                        "This flexible slot already has a selected course.");
+            }
         }
 
         if (findCourse(course.getCourse().getCourseCode()) != null) {
@@ -363,9 +357,7 @@ public class AnnotatedFlowchartModel implements UnitBearing {
                     + " is already in this plan.");
         }
 
-        recordHistory();
         courses.add(course);
-        touch();
     }
 
     public void assignCourseToFlexibleSlot(AnnotatedCourseModel newCourse) {

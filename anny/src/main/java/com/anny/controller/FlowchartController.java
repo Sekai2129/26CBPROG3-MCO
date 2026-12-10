@@ -53,6 +53,8 @@ public class FlowchartController {
     @FXML private Label validationLabel;
 
     @FXML private ComboBox<Object> courseStatusComboBox;
+    @FXML private Label flexibleCourseHeadingLabel;
+    @FXML private ComboBox<CourseModel> flexibleCourseComboBox;
 
     @FXML private Label detailsTitleLabel;
     @FXML private Label courseCodeHeadingLabel;
@@ -132,8 +134,11 @@ public class FlowchartController {
         );
 
         courseStatusComboBox.getItems().setAll(CourseStatus.values());
-
         courseStatusComboBox.setOnAction(event -> handleStatusChange());
+
+        flexibleCourseComboBox.setOnAction(
+            event -> handleFlexibleCourseChange()
+        );
 
         loadCourses();
         updateHistoryButtons();
@@ -620,50 +625,6 @@ public class FlowchartController {
 
         Object selectedValue = courseStatusComboBox.getValue();
 
-        if (selectedFlexibleSlot != null) {
-
-            if (!(selectedValue instanceof CourseModel)) {
-                return;
-            }
-
-            CourseModel selectedGE = (CourseModel) selectedValue;
-
-            AnnotatedCourseModel currentAssignment =
-                plan.findCourseForFlexibleSlot(
-                    selectedFlexibleSlot.getSlotCode()
-                );
-
-            CourseStatus status = currentAssignment == null
-                ? CourseStatus.PLANNED
-                : currentAssignment.getStatus();
-
-            String result = planController.addFlexibleCourse(
-                currentStudent,
-                selectedFlexibleSlot.getSlotCode(),
-                selectedGE.getCourseCode(),
-                selectedFlexibleSlot.getDefaultYear(),
-                selectedFlexibleSlot.getDefaultTerm(),
-                status
-            );
-
-            if (result != null) {
-                validationLabel.setText(result);
-                return;
-            }
-
-            String slotCode = selectedFlexibleSlot.getSlotCode();
-
-            termSelected = false;
-
-            refreshAfterChange();
-
-            validationLabel.setText(
-                slotCode + " was updated to " + selectedGE.getCourseCode() + "."
-            );
-
-            return;
-        }
-
         if (!(selectedValue instanceof CourseStatus)) {
             return;
         }
@@ -681,17 +642,35 @@ public class FlowchartController {
                 selectedStatus
             );
 
+        } else if (selectedFlexibleSlot != null) {
+
+            AnnotatedCourseModel currentAssignment =
+                plan.findCourseForFlexibleSlot(
+                    selectedFlexibleSlot.getSlotCode()
+                );
+
+            if (currentAssignment == null) {
+                validationLabel.setText(
+                    "Select a GE course for this slot first."
+                );
+                return;
+            }
+
+            result = planController.setCourseStatus(
+                currentStudent,
+                currentAssignment.getCourse().getCourseCode(),
+                selectedStatus
+            );
+
         } else {
 
             if (selectedCourse == null) {
                 return;
             }
 
-            String courseCode = selectedCourse.getCourse().getCourseCode();
-
             result = planController.setCourseStatus(
                 currentStudent,
-                courseCode,
+                selectedCourse.getCourse().getCourseCode(),
                 selectedStatus
             );
         }
@@ -702,6 +681,59 @@ public class FlowchartController {
         }
 
         refreshAfterChange();
+    }
+
+    private void handleFlexibleCourseChange() {
+
+        if (updatingStatusControl || originalPreview
+                || selectedFlexibleSlot == null) {
+            return;
+        }
+
+        CourseModel selectedGE = flexibleCourseComboBox.getValue();
+
+        if (selectedGE == null) {
+            return;
+        }
+
+        AnnotatedCourseModel currentAssignment =
+            plan.findCourseForFlexibleSlot(
+                selectedFlexibleSlot.getSlotCode()
+            );
+
+        CourseStatus status = currentAssignment == null
+            ? CourseStatus.PLANNED
+            : currentAssignment.getStatus();
+
+        int year = currentAssignment == null
+            ? selectedFlexibleSlot.getDefaultYear()
+            : currentAssignment.getYear();
+
+        int term = currentAssignment == null
+            ? selectedFlexibleSlot.getDefaultTerm()
+            : currentAssignment.getTerm();
+
+        String result = planController.addFlexibleCourse(
+            currentStudent,
+            selectedFlexibleSlot.getSlotCode(),
+            selectedGE.getCourseCode(),
+            year,
+            term,
+            status
+        );
+
+        if (result != null) {
+            validationLabel.setText(result);
+            return;
+        }
+
+        refreshAfterChange();
+
+        validationLabel.setText(
+            selectedFlexibleSlot.getSlotCode()
+            + " was assigned to "
+            + selectedGE.getCourseCode() + "."
+        );
     }
 
     // ---------- Loading and displaying courses ----------
@@ -1165,6 +1197,13 @@ public class FlowchartController {
         selectedCourse = ac;
         selectedFlexibleSlot = null;
 
+        flexibleCourseHeadingLabel.setVisible(false);
+        flexibleCourseHeadingLabel.setManaged(false);
+        flexibleCourseComboBox.setVisible(false);
+        flexibleCourseComboBox.setManaged(false);
+
+        courseStatusComboBox.getItems().setAll(CourseStatus.values());
+
         detailsTitleLabel.setText(
             ac.getCourse() instanceof CustomCourseModel
                 ? "User-added Course"
@@ -1238,6 +1277,13 @@ public class FlowchartController {
         selectedFlexibleSlot = slot;
         termSelected = false;
 
+        flexibleCourseHeadingLabel.setVisible(false);
+        flexibleCourseHeadingLabel.setManaged(false);
+        flexibleCourseComboBox.setVisible(false);
+        flexibleCourseComboBox.setManaged(false);
+
+        courseStatusComboBox.getItems().setAll(CourseStatus.values());
+
         detailsTitleLabel.setText("Flexible GE Slot");
 
         courseCodeHeadingLabel.setText("Slot Code");
@@ -1251,15 +1297,13 @@ public class FlowchartController {
         AnnotatedCourseModel currentAssignment =
             plan.findCourseForFlexibleSlot(slot.getSlotCode());
 
-        if (currentAssignment == null) {
-            courseUnitsLabel.setText("Not yet fulfilled");
-        } else {
-            courseUnitsLabel.setText(
-                currentAssignment.getCountedUnits() + " units"
-            );
-        }
+        courseUnitsLabel.setText(
+            currentAssignment == null
+                ? "Not yet fulfilled"
+                : currentAssignment.getCountedUnits() + " units"
+        );
 
-        statusHeadingLabel.setText("Selected GE Course");
+        statusHeadingLabel.setText("Course Status");
 
         prerequisitesHeadingLabel.setVisible(true);
         prerequisitesHeadingLabel.setManaged(true);
@@ -1267,13 +1311,19 @@ public class FlowchartController {
         prerequisitesLabel.setManaged(true);
 
         prerequisitesLabel.setText(
-            "Choose an eligible GE course from the dropdown. "
-            + "You can still move the selected course to another term."
+            "Choose an eligible GE course below. "
+            + "You can move the assigned course to another term."
         );
+
+        // Show the separate GE selector.
+        flexibleCourseHeadingLabel.setVisible(true);
+        flexibleCourseHeadingLabel.setManaged(true);
+        flexibleCourseComboBox.setVisible(true);
+        flexibleCourseComboBox.setManaged(true);
 
         updatingStatusControl = true;
 
-        courseStatusComboBox.getItems().clear();
+        flexibleCourseComboBox.getItems().clear();
 
         for (CourseModel eligibleCourse : slot.getEligibleCourses()) {
 
@@ -1292,46 +1342,49 @@ public class FlowchartController {
             }
 
             if (!alreadyUsedElsewhere) {
-                courseStatusComboBox.getItems().add(eligibleCourse);
+                flexibleCourseComboBox.getItems().add(eligibleCourse);
             }
         }
 
-        courseStatusComboBox.setConverter(
-            new javafx.util.StringConverter<Object>() {
+        flexibleCourseComboBox.setConverter(
+            new javafx.util.StringConverter<CourseModel>() {
 
                 @Override
-                public String toString(Object value) {
-                    if (value instanceof CourseModel) {
-                        CourseModel course = (CourseModel) value;
-                        return course.getCourseCode()
+                public String toString(CourseModel course) {
+                    return course == null
+                        ? ""
+                        : course.getCourseCode()
                             + " - " + course.getCourseTitle();
-                    }
-
-                    return value == null ? "" : value.toString();
                 }
 
                 @Override
-                public Object fromString(String value) {
+                public CourseModel fromString(String value) {
                     return null;
                 }
             }
         );
 
-        if (currentAssignment != null) {
-            for (Object item : courseStatusComboBox.getItems()) {
-                if (item instanceof CourseModel
-                        && ((CourseModel) item).getCourseCode().equalsIgnoreCase(
-                            currentAssignment.getCourse().getCourseCode())) {
+        flexibleCourseComboBox.setValue(
+            currentAssignment == null
+                ? null
+                : currentAssignment.getCourse()
+        );
 
-                    courseStatusComboBox.setValue(item);
-                    break;
-                }
-            }
-        } else {
-            courseStatusComboBox.setValue(null);
-        }
+        // The status dropdown always contains statuses, never GE choices.
+        courseStatusComboBox.getItems().setAll(CourseStatus.values());
 
-        courseStatusComboBox.setPromptText("Select an eligible GE course");
+        courseStatusComboBox.setValue(
+            currentAssignment == null
+                ? null
+                : currentAssignment.getStatus()
+        );
+
+        courseStatusComboBox.setPromptText(
+            currentAssignment == null
+                ? "Select a GE first"
+                : "Select status"
+        );
+
         updatingStatusControl = false;
 
         validationLabel.setText(
@@ -1339,75 +1392,6 @@ public class FlowchartController {
                 ? "This LCC slot has not been fulfilled."
                 : "Currently assigned: "
                     + currentAssignment.getCourse().getCourseCode()
-        );
-
-        updateResetButton();
-        updateCourseActionButtons();
-        loadCourses();
-    }
-
-    // ---------- Term details ----------
-
-    private void showTermDetails(int year, int term) {
-
-        if (originalPreview) {
-            return;
-        }
-
-        selectedCourse = null;
-        selectedFlexibleSlot = null;
-        termSelected = true;
-
-        selectedYear = year;
-        selectedTerm = term;
-
-        List<AnnotatedCourseModel> termCourses =
-            plan.getCoursesForTerm(year, term);
-
-        detailsTitleLabel.setText("Term Editor");
-
-        courseCodeHeadingLabel.setText("Selected Term");
-        courseCodeLabel.setText(
-            "Year " + year + ", Term " + term
-        );
-
-        courseNameHeadingLabel.setText("Courses in this Term");
-
-        if (termCourses.isEmpty()) {
-            courseNameLabel.setText("No courses assigned.");
-        } else {
-
-            StringBuilder courseList = new StringBuilder();
-
-            for (AnnotatedCourseModel ac : termCourses) {
-                courseList.append(ac.getCourse().getCourseCode())
-                    .append(" (")
-                    .append(ac.getStatus())
-                    .append(")")
-                    .append("\n");
-            }
-
-            courseNameLabel.setText(courseList.toString().trim());
-        }
-
-        unitsHeadingLabel.setText("Total Units");
-        courseUnitsLabel.setText(
-            plan.getCountedUnits(year, term) + " units"
-        );
-
-        statusHeadingLabel.setText("Apply Status to All Courses");
-
-        prerequisitesHeadingLabel.setVisible(false);
-        prerequisitesHeadingLabel.setManaged(false);
-        prerequisitesLabel.setVisible(false);
-        prerequisitesLabel.setManaged(false);
-
-        updateTermStatusDropdown(termCourses);
-
-        validationLabel.setText(
-            termCourses.isEmpty()
-                ? "This term has no courses to update."
-                : "Choose a status above to apply it to every course in this term."
         );
 
         updateResetButton();
@@ -1426,6 +1410,13 @@ public class FlowchartController {
         selectedCourse = null;
         selectedFlexibleSlot = null;
         termSelected = false;
+
+        flexibleCourseHeadingLabel.setVisible(false);
+        flexibleCourseHeadingLabel.setManaged(false);
+        flexibleCourseComboBox.setVisible(false);
+        flexibleCourseComboBox.setManaged(false);
+
+        courseStatusComboBox.getItems().setAll(CourseStatus.values());
 
         detailsTitleLabel.setText("Course Details");
 
@@ -1493,6 +1484,84 @@ public class FlowchartController {
         }
 
         updatingStatusControl = false;
+    }
+
+    // ---------- Term details ----------
+
+    private void showTermDetails(int year, int term) {
+
+        if (originalPreview || plan == null) {
+            return;
+        }
+
+        termSelected = true;
+        selectedYear = year;
+        selectedTerm = term;
+
+        selectedCourse = null;
+        selectedFlexibleSlot = null;
+
+        flexibleCourseHeadingLabel.setVisible(false);
+        flexibleCourseHeadingLabel.setManaged(false);
+        flexibleCourseComboBox.setVisible(false);
+        flexibleCourseComboBox.setManaged(false);
+
+        detailsTitleLabel.setText("Term Details");
+
+        courseCodeHeadingLabel.setText("Selected Term");
+        courseCodeLabel.setText("Year " + year + ", Term " + term);
+
+        courseNameHeadingLabel.setText("Courses");
+
+        List<AnnotatedCourseModel> termCourses = new ArrayList<>();
+        StringBuilder courseNames = new StringBuilder();
+        int totalTermUnits = 0;
+
+        for (AnnotatedCourseModel ac : plan.getCourses()) {
+
+            if (ac.getYear() == year && ac.getTerm() == term) {
+
+                termCourses.add(ac);
+                totalTermUnits += ac.getCountedUnits();
+
+                if (courseNames.length() > 0) {
+                    courseNames.append("\n");
+                }
+
+                courseNames.append(ac.getCourse().getCourseCode());
+            }
+        }
+
+        courseNameLabel.setText(
+            courseNames.length() == 0
+                ? "No courses in this term."
+                : courseNames.toString()
+        );
+
+        unitsHeadingLabel.setText("Total Units");
+        courseUnitsLabel.setText(totalTermUnits + " units");
+
+        statusHeadingLabel.setText("Set Course Status");
+
+        prerequisitesHeadingLabel.setVisible(false);
+        prerequisitesHeadingLabel.setManaged(false);
+        prerequisitesLabel.setVisible(false);
+        prerequisitesLabel.setManaged(false);
+
+        courseStatusComboBox.setDisable(termCourses.isEmpty());
+
+        updateTermStatusDropdown(termCourses);
+
+        validationLabel.setText(
+            termCourses.isEmpty()
+                ? "There are no courses in this term."
+                : "Changing the status will apply it to all courses in this term."
+        );
+
+        updateResetButton();
+        updateCourseActionButtons();
+
+        loadCourses();
     }
 
     // ---------- Undo and redo ----------
