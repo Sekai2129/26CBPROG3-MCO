@@ -9,11 +9,9 @@ public class DatabaseConnection {
     private static final String URL =
             "jdbc:mysql://annydb-daz54t.db.enzonic.com:3306/main?sslMode=REQUIRED";
 
-    private static final String USER =
-            System.getenv("ANNY_DB_USER");
+    private static final String USER = "u_ut69ryh4of";
 
-    private static final String PASSWORD =
-            System.getenv("ANNY_DB_PASSWORD");
+    private static final String PASSWORD = "iWeSVRf0MmRtky198RTFn3rxETd2kRPt";
 
     public static Connection getConnection() throws SQLException {
 

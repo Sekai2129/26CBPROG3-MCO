@@ -40,7 +40,7 @@ public class DatabaseStorage {
                 out.writeInt(student.getProgram().getProgramID());
                 out.writeUTF(student.getStudentName());
                 out.writeUTF(student.getStudentEmail());
-                out.writeUTF(student.getPasswordForStorage());
+                out.writeUTF(student.getPasswordHash());
                 out.writeInt(student.getStudentYear());
                 out.writeInt(student.getStudentTerm());
 
@@ -202,6 +202,7 @@ public class DatabaseStorage {
                     throw new IOException("Unknown saved student type.");
                 }
 
+                student.restorePasswordHash(password);
                 student.setUniversityID(universityID);
                 db.restoreStudent(student);
             }

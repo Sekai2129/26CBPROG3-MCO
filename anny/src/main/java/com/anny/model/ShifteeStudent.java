@@ -3,16 +3,37 @@ package com.anny.model;
 /** A student who shifted into this program from another one. */
 public class ShifteeStudent extends StudentModel {
 
-    private final ProgramModel previousProgram;   // attribute that only ShifteeStudent has
+    private final ProgramModel previousProgram;
 
-    public ShifteeStudent(int studentId, ProgramModel program, String studentName,
-                          String studentEmail, String studentPassword,
-                          int studentYear, int studentTerm, ProgramModel previousProgram) {
-        super(studentId, program, studentName, studentEmail, studentPassword,
-                studentYear, studentTerm);
-        if (previousProgram == null) {
-            throw new IllegalArgumentException("A shiftee needs a previous program.");
-        }
+    public ShifteeStudent(
+            int studentId,
+            ProgramModel program,
+            String studentName,
+            String studentEmail,
+            String studentPassword,
+            int studentYear,
+            int studentTerm,
+            ProgramModel previousProgram
+    ) {
+        this(studentId, program, studentName, studentEmail,
+                studentPassword, studentYear, studentTerm,
+                previousProgram, false);
+    }
+
+    public ShifteeStudent(
+            int studentId,
+            ProgramModel program,
+            String studentName,
+            String studentEmail,
+            String password,
+            int studentYear,
+            int studentTerm,
+            ProgramModel previousProgram,
+            boolean isPasswordHash
+    ) {
+        super(studentId, program, studentName, studentEmail,
+                password, studentYear, studentTerm, isPasswordHash);
+
         this.previousProgram = previousProgram;
     }
 
@@ -22,6 +43,10 @@ public class ShifteeStudent extends StudentModel {
 
     @Override
     public String getStudentTypeLabel() {
+        if (previousProgram == null) {
+            return "Shiftee";
+        }
+
         return "Shiftee from " + previousProgram.getProgramCode();
     }
 

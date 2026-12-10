@@ -1,6 +1,7 @@
 com/anny/model/StudentModel.class
 com/anny/model/NormalStudent.class
 com/anny/sql/ProgramRepositoryTest.class
+com/anny/sql/StudentRepository.class
 com/anny/sql/DatabaseConnectionTest.class
 com/anny/controller/FlowchartController.class
 com/anny/model/TransactionModel.class
@@ -20,6 +21,7 @@ com/anny/data/Database.class
 com/anny/model/AnnotatedCourseModel.class
 com/anny/model/CourseRemovalTransaction.class
 com/anny/model/AnnotatedFlowchartModel.class
+com/anny/security/PasswordHasherTest.class
 com/anny/sql/CourseRepository.class
 com/anny/service/LoginController.class
 com/anny/model/PlanUpdateTransaction.class
@@ -38,6 +40,7 @@ module-info.class
 com/anny/model/CourseRequisiteModel.class
 com/anny/model/ShifteeStudent.class
 com/anny/sql/FlowchartRepositoryTest.class
+com/anny/security/PasswordHasher.class
 com/anny/model/CreditedAnnotatedCourse.class
 com/anny/model/AnnotatedFlowchartModel$CourseState.class
 com/anny/model/CourseMovementTransaction.class

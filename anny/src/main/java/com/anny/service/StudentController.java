@@ -4,6 +4,9 @@ import com.anny.data.Database;
 import com.anny.data.DatabaseStorage;
 import com.anny.model.*;
 
+import com.anny.sql.StudentRepository;
+import java.sql.SQLException;
+
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -17,10 +20,12 @@ public class StudentController {
 
     private final Database db;
     private final DatabaseStorage storage;
+    private final StudentRepository studentRepository;
 
     public StudentController(Database db, DatabaseStorage storage) {
         this.db = db;
         this.storage = storage;
+        this.studentRepository = new StudentRepository();
     }
 
     private String saveAccounts() {
@@ -50,35 +55,30 @@ public class StudentController {
                 return "Program not found.";
             }
 
-            if (db.findStudentByEmail(email) != null) {
+            if (studentRepository.emailExists(email.trim())) {
                 return "An account with this email already exists.";
             }
 
-            if (universityIDExists(normalizedID)) {
+            if (studentRepository.universityIDExists(normalizedID)) {
                 return "An account with this university ID already exists.";
             }
 
             int year = AcademicCalendar.getYearLevel(normalizedID);
             int term = AcademicCalendar.getCurrentTerm();
 
-            NormalStudent student = new NormalStudent(
-                    db.nextStudentID(),
-                    program,
-                    name,
-                    email,
-                    password,
-                    year,
-                    term,
-                    null
+            StudentModel student = studentRepository.registerNormal(
+                    program, normalizedID, name, email.trim(),
+                    password, year, term
             );
 
-            student.setUniversityID(normalizedID);
             db.addStudent(student);
 
-            return saveAccounts();
+            return null;
 
         } catch (IllegalArgumentException e) {
             return e.getMessage();
+        } catch (SQLException e) {
+            return "Account could not be registered: " + e.getMessage();
         }
     }
 
@@ -98,35 +98,30 @@ public class StudentController {
                 return "Program not found.";
             }
 
-            if (db.findStudentByEmail(email) != null) {
+            if (studentRepository.emailExists(email.trim())) {
                 return "An account with this email already exists.";
             }
 
-            if (universityIDExists(normalizedID)) {
+            if (studentRepository.universityIDExists(normalizedID)) {
                 return "An account with this university ID already exists.";
             }
 
             int year = AcademicCalendar.getYearLevel(normalizedID);
             int term = AcademicCalendar.getCurrentTerm();
 
-            IrregularStudent student = new IrregularStudent(
-                    db.nextStudentID(),
-                    program,
-                    name,
-                    email,
-                    password,
-                    year,
-                    term,
-                    0
+            StudentModel student = studentRepository.registerIrregular(
+                    program, normalizedID, name, email.trim(),
+                    password, year, term, 0
             );
 
-            student.setUniversityID(normalizedID);
             db.addStudent(student);
 
-            return saveAccounts();
+            return null;
 
         } catch (IllegalArgumentException e) {
             return e.getMessage();
+        } catch (SQLException e) {
+            return "Account could not be registered: " + e.getMessage();
         }
     }
 
@@ -148,35 +143,30 @@ public class StudentController {
                 return "Program not found.";
             }
 
-            if (db.findStudentByEmail(email) != null) {
+            if (studentRepository.emailExists(email.trim())) {
                 return "An account with this email already exists.";
             }
 
-            if (universityIDExists(normalizedID)) {
+            if (studentRepository.universityIDExists(normalizedID)) {
                 return "An account with this university ID already exists.";
             }
 
             int year = AcademicCalendar.getYearLevel(normalizedID);
             int term = AcademicCalendar.getCurrentTerm();
 
-            ShifteeStudent student = new ShifteeStudent(
-                    db.nextStudentID(),
-                    program,
-                    name,
-                    email,
-                    password,
-                    year,
-                    term,
-                    previous
+            StudentModel student = studentRepository.registerShiftee(
+                    program, normalizedID, name, email.trim(),
+                    password, year, term, previous
             );
 
-            student.setUniversityID(normalizedID);
             db.addStudent(student);
 
-            return saveAccounts();
+            return null;
 
         } catch (IllegalArgumentException e) {
             return e.getMessage();
+        } catch (SQLException e) {
+            return "Account could not be registered: " + e.getMessage();
         }
     }
 

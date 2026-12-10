@@ -2,14 +2,37 @@ package com.anny.model;
 
 public class IrregularStudent extends StudentModel {
 
-    // Attribute that only IrregularStudent has.
     private int unitOverloadAllowance;
 
-    public IrregularStudent(int studentId, ProgramModel program, String studentName,
-                            String studentEmail, String studentPassword,
-                            int studentYear, int studentTerm, int unitOverloadAllowance) {
-        super(studentId, program, studentName, studentEmail, studentPassword,
-                studentYear, studentTerm);
+    public IrregularStudent(
+            int studentId,
+            ProgramModel program,
+            String studentName,
+            String studentEmail,
+            String studentPassword,
+            int studentYear,
+            int studentTerm,
+            int unitOverloadAllowance
+    ) {
+        this(studentId, program, studentName, studentEmail,
+                studentPassword, studentYear, studentTerm,
+                unitOverloadAllowance, false);
+    }
+
+    public IrregularStudent(
+            int studentId,
+            ProgramModel program,
+            String studentName,
+            String studentEmail,
+            String password,
+            int studentYear,
+            int studentTerm,
+            int unitOverloadAllowance,
+            boolean isPasswordHash
+    ) {
+        super(studentId, program, studentName, studentEmail,
+                password, studentYear, studentTerm, isPasswordHash);
+
         setUnitOverloadAllowance(unitOverloadAllowance);
     }
 
@@ -19,8 +42,11 @@ public class IrregularStudent extends StudentModel {
 
     public void setUnitOverloadAllowance(int unitOverloadAllowance) {
         if (unitOverloadAllowance < 0) {
-            throw new IllegalArgumentException("Overload allowance cannot be negative.");
+            throw new IllegalArgumentException(
+                    "Overload allowance cannot be negative."
+            );
         }
+
         this.unitOverloadAllowance = unitOverloadAllowance;
     }
 
