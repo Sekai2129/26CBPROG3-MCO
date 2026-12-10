@@ -202,30 +202,48 @@ public class StudentController {
     // Methods that view and search students.
 
     public List<StudentModel> getAllStudents() {
-        return db.getAllStudents();
+
+        try {
+            List<StudentModel> students = studentRepository.findAll();
+
+            db.replaceStudents(students);
+
+            return students;
+
+        } catch (SQLException e) {
+            System.err.println(
+                    "Could not retrieve students from SQL: " + e.getMessage()
+            );
+
+            return db.getAllStudents();
+        }
     }
 
     public StudentModel findStudent(int studentID) {
+        getAllStudents();
         return db.findStudent(studentID);
     }
 
     /** Matches name, email, program code, student type or exact ID. */
     public List<StudentModel> searchStudents(String keyword) {
-        String k = (keyword == null) ? "" : keyword.trim().toLowerCase();
-        List<StudentModel> result = new ArrayList<>();
 
-        for (StudentModel s : db.getAllStudents()) {
-            if (k.isEmpty()
-                    || s.getStudentName().toLowerCase().contains(k)
-                    || s.getStudentEmail().toLowerCase().contains(k)
-                    || s.getProgram().getProgramCode().toLowerCase().contains(k)
-                    || s.getStudentTypeLabel().toLowerCase().contains(k)
-                    || String.valueOf(s.getStudentID()).equals(k)) {
-                result.add(s);
+        String search = keyword == null
+                ? ""
+                : keyword.trim().toLowerCase();
+
+        List<StudentModel> results = new ArrayList<>();
+
+        for (StudentModel student : getAllStudents()) {
+
+            if (student.getStudentName().toLowerCase().contains(search)
+                    || student.getStudentEmail().toLowerCase().contains(search)
+                    || student.getUniversityID().toLowerCase().contains(search)) {
+
+                results.add(student);
             }
         }
 
-        return result;
+        return results;
     }
 
     // Methods that update student information.
@@ -238,7 +256,7 @@ public class StudentController {
             int year,
             int term
     ) {
-        StudentModel student = db.findStudent(studentID);
+        StudentModel student = findStudent(studentID);
 
         if (student == null) {
             return "Student not found.";
@@ -254,29 +272,59 @@ public class StudentController {
             student.setStudentEmail(email);
             student.setStudentYear(year);
             student.setStudentTerm(term);
+
+            studentRepository.updateStudent(student);
+
             return null;
 
         } catch (IllegalArgumentException e) {
+
             student.setStudentName(oldName);
             student.setStudentEmail(oldEmail);
             student.setStudentYear(oldYear);
             student.setStudentTerm(oldTerm);
+
             return e.getMessage();
+
+        } catch (SQLException e) {
+
+            student.setStudentName(oldName);
+            student.setStudentEmail(oldEmail);
+            student.setStudentYear(oldYear);
+            student.setStudentTerm(oldTerm);
+
+            return "Student could not be updated: " + e.getMessage();
         }
     }
 
     public String resetPassword(int studentID, String newPassword) {
-        StudentModel student = db.findStudent(studentID);
+        StudentModel student = findStudent(studentID);
 
         if (student == null) {
             return "Student not found.";
         }
 
+        String oldPasswordHash = student.getPasswordHash();
+
         try {
             student.setStudentPassword(newPassword);
+
+            studentRepository.updatePasswordHash(
+                    studentID,
+                    student.getPasswordHash()
+            );
+
             return null;
+
         } catch (IllegalArgumentException e) {
+
+            student.restorePasswordHash(oldPasswordHash);
             return e.getMessage();
+
+        } catch (SQLException e) {
+
+            student.restorePasswordHash(oldPasswordHash);
+            return "Password could not be reset: " + e.getMessage();
         }
     }
 
@@ -291,20 +339,39 @@ public class StudentController {
     }
 
     public String deleteStudent(int studentID, boolean deletePlanToo) {
-        if (db.findStudent(studentID) == null) {
+
+        StudentModel student = findStudent(studentID);
+
+        if (student == null) {
             return "Student not found.";
         }
 
-        if (hasPlan(studentID)) {
-            if (!deletePlanToo) {
-                return "This student still has a plan. Confirm to delete the student and the plan.";
-            }
+        boolean studentHasPlan = hasPlan(studentID);
 
-            db.deletePlanOf(studentID);
+        if (studentHasPlan && !deletePlanToo) {
+            return "This student still has a plan. Confirm to delete the student and the plan.";
         }
 
-        db.deleteStudent(studentID);
-        return null;
+        try {
+            studentRepository.deleteStudent(studentID);
+
+            if (studentHasPlan) {
+                db.deletePlanOf(studentID);
+            }
+
+            db.deleteStudent(studentID);
+
+            String saveResult = saveAccounts();
+
+            if (saveResult != null) {
+                System.err.println(saveResult);
+            }
+
+            return null;
+
+        } catch (SQLException e) {
+            return "Student could not be deleted: " + e.getMessage();
+        }
     }
 
     // Summary report.

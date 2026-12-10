@@ -837,6 +837,14 @@ public class Database {
         return new ArrayList<>(students.values());
     }
 
+    public void replaceStudents(List<StudentModel> updatedStudents) {
+        students.clear();
+
+        for (StudentModel student : updatedStudents) {
+                restoreStudent(student);
+        }
+    }
+
     public boolean deleteStudent(int studentID) {
         if (findPlanByStudent(studentID) != null) {
             return false;
@@ -884,11 +892,25 @@ public class Database {
     }
 
     public void deletePlanOf(int studentID) {
+
+        List<Integer> planIDs = new ArrayList<>();
+
+        for (AnnotatedFlowchartModel plan : plans.values()) {
+                if (plan.getStudent().getStudentID() == studentID) {
+                planIDs.add(plan.getAnnotatedFlowchartID());
+                }
+        }
+
         plans.values().removeIf(
                 plan -> plan.getStudent().getStudentID() == studentID
         );
-    }
 
+        transactions.removeIf(
+                transaction -> planIDs.contains(
+                        transaction.getAnnotatedFlowchartID()
+                )
+        );
+     }
     // ---------- Curriculum totals for verification ----------
 
     public int getTotalCourseCount() {

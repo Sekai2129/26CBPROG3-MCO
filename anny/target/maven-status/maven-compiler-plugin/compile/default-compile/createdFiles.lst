@@ -53,6 +53,7 @@ com/anny/model/Displayable.class
 com/anny/data/DatabaseStorage.class
 com/anny/App.class
 com/anny/model/CourseStatusTransaction.class
+com/anny/controller/ChangePasswordPageController.class
 com/anny/sql/FlexibleCourseSlotRepository.class
 com/anny/sql/FlowchartCourseRepository.class
 com/anny/model/FlexibleCourseSlotModel.class
